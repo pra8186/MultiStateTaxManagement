@@ -1,0 +1,108 @@
+package com.capstoneproject.entity;
+
+import jakarta.persistence.PersistenceException;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class UserTest extends EntityTestBase {
+
+    @Test
+    void testPersistAndRetrieveUser() {
+        User user = new User("john@test.com", "hash123", "John", "Doe", "enc_ssn_001");
+        em.persist(user);
+        em.flush();
+        em.clear();
+
+        User found = em.find(User.class, user.getUserId());
+        assertNotNull(found);
+        assertEquals("john@test.com", found.getEmail());
+        assertEquals("hash123", found.getPasswordHash());
+        assertEquals("John", found.getFirstName());
+        assertEquals("Doe", found.getLastName());
+        assertEquals("enc_ssn_001", found.getSsnEncrypted());
+        assertNotNull(found.getCreatedAt());
+    }
+
+    @Test
+    void testEmailNullThrowsException() {
+        User user = new User(null, "hash123", "John", "Doe", "enc_ssn_001");
+        assertThrows(PersistenceException.class, () -> {
+            em.persist(user);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testPasswordHashNullThrowsException() {
+        User user = new User("john@test.com", null, "John", "Doe", "enc_ssn_001");
+        assertThrows(PersistenceException.class, () -> {
+            em.persist(user);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testFirstNameNullThrowsException() {
+        User user = new User("john@test.com", "hash123", null, "Doe", "enc_ssn_001");
+        assertThrows(PersistenceException.class, () -> {
+            em.persist(user);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testLastNameNullThrowsException() {
+        User user = new User("john@test.com", "hash123", "John", null, "enc_ssn_001");
+        assertThrows(PersistenceException.class, () -> {
+            em.persist(user);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testSsnEncryptedNullThrowsException() {
+        User user = new User("john@test.com", "hash123", "John", "Doe", null);
+        assertThrows(PersistenceException.class, () -> {
+            em.persist(user);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testDuplicateEmailThrowsException() {
+        User user1 = new User("john@test.com", "hash123", "John", "Doe", "enc_ssn_001");
+        em.persist(user1);
+        em.flush();
+
+        User user2 = new User("john@test.com", "hash456", "Jane", "Doe", "enc_ssn_002");
+        assertThrows(PersistenceException.class, () -> {
+            em.persist(user2);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testDuplicateSsnEncryptedThrowsException() {
+        User user1 = new User("john@test.com", "hash123", "John", "Doe", "enc_ssn_001");
+        em.persist(user1);
+        em.flush();
+
+        User user2 = new User("jane@test.com", "hash456", "Jane", "Doe", "enc_ssn_001");
+        assertThrows(PersistenceException.class, () -> {
+            em.persist(user2);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testCreatedAtSetOnPersist() {
+        User user = new User("john@test.com", "hash123", "John", "Doe", "enc_ssn_001");
+        em.persist(user);
+        em.flush();
+
+        assertNotNull(user.getCreatedAt());
+    }
+}
