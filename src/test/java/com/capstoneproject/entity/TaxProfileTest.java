@@ -41,6 +41,101 @@ class TaxProfileTest extends EntityTestBase {
     }
 
     @Test
+    void testReadTaxProfile() {
+        TaxProfile profile = new TaxProfile(user, state, 2025, FilingStatus.SINGLE);
+        em.persist(profile);
+        em.flush();
+        em.clear();
+
+        TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
+        assertNotNull(found);
+        assertEquals("john@test.com", found.getUser().getEmail());
+        assertEquals("CA", found.getHomeState().getStateCode());
+        assertEquals(2025, found.getTaxYear());
+        assertEquals(FilingStatus.SINGLE, found.getFilingStatus());
+    }
+
+    @Test
+    void testUpdateDependentCount() {
+        TaxProfile profile = new TaxProfile(user, state, 2025, FilingStatus.SINGLE);
+        em.persist(profile);
+        em.flush();
+
+        profile.setDependentCount(3);
+        em.flush();
+        em.clear();
+
+        TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
+        assertEquals(3, found.getDependentCount());
+    }
+
+    @Test
+    void testDeleteTaxProfileUserAndStateStillExist() {
+        TaxProfile profile = new TaxProfile(user, state, 2025, FilingStatus.SINGLE);
+        em.persist(profile);
+        em.flush();
+
+        em.remove(profile);
+        em.flush();
+        em.clear();
+
+        assertNotNull(em.find(User.class, user.getUserId()));
+        assertNotNull(em.find(State.class, "CA"));
+    }
+
+    @Test
+    void testFilingStatusEnumMappingSingle() {
+        TaxProfile profile = new TaxProfile(user, state, 2025, FilingStatus.SINGLE);
+        em.persist(profile);
+        em.flush();
+        em.clear();
+
+        TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
+        assertEquals(FilingStatus.SINGLE, found.getFilingStatus());
+    }
+
+    @Test
+    void testFilingStatusEnumMappingMfj() {
+        TaxProfile profile = new TaxProfile(user, state, 2024, FilingStatus.MFJ);
+        em.persist(profile);
+        em.flush();
+        em.clear();
+
+        TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
+        assertEquals(FilingStatus.MFJ, found.getFilingStatus());
+    }
+
+    @Test
+    void testFilingStatusEnumMappingMfs() {
+        State state2 = new State("NY", "New York");
+        em.persist(state2);
+        em.flush();
+
+        TaxProfile profile = new TaxProfile(user, state2, 2025, FilingStatus.MFS);
+        em.persist(profile);
+        em.flush();
+        em.clear();
+
+        TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
+        assertEquals(FilingStatus.MFS, found.getFilingStatus());
+    }
+
+    @Test
+    void testFilingStatusEnumMappingHoh() {
+        State state2 = new State("TX", "Texas");
+        em.persist(state2);
+        em.flush();
+
+        TaxProfile profile = new TaxProfile(user, state2, 2025, FilingStatus.HOH);
+        em.persist(profile);
+        em.flush();
+        em.clear();
+
+        TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
+        assertEquals(FilingStatus.HOH, found.getFilingStatus());
+    }
+
+    @Test
     void testDefaultDependentCountIsZero() {
         TaxProfile profile = new TaxProfile(user, state, 2025, FilingStatus.MFJ);
         em.persist(profile);

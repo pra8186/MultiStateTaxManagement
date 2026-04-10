@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -27,7 +28,8 @@ public class StateTaxRule {
     private UUID ruleId;
 
     @ManyToOne(optional = false)
-    @JoinColumn(name = "state_code", referencedColumnName = "state_code", nullable = false)
+    @JoinColumn(name = "state_code", referencedColumnName = "state_code", nullable = false,
+            foreignKey = @ForeignKey(foreignKeyDefinition = "FOREIGN KEY (state_code) REFERENCES states(state_code) ON DELETE RESTRICT"))
     private State state;
 
     @Column(name = "tax_year", nullable = false)

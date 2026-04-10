@@ -38,6 +38,76 @@ class StateTaxRuleTest extends EntityTestBase {
     }
 
     @Test
+    void testReadStateTaxRule() {
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, 500.0f);
+        em.persist(rule);
+        em.flush();
+        em.clear();
+
+        StateTaxRule found = em.find(StateTaxRule.class, rule.getRuleId());
+        assertNotNull(found);
+        assertEquals(BracketType.FLAT, found.getBracketType());
+        assertEquals(500.0f, found.getDependentExemption(), 0.01f);
+    }
+
+    @Test
+    void testUpdateDependentExemption() {
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, 1000.0f);
+        em.persist(rule);
+        em.flush();
+
+        rule.setDependentExemption(2000.0f);
+        em.flush();
+        em.clear();
+
+        StateTaxRule found = em.find(StateTaxRule.class, rule.getRuleId());
+        assertEquals(2000.0f, found.getDependentExemption(), 0.01f);
+    }
+
+    @Test
+    void testDeleteRuleStateStillExists() {
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, 0f);
+        em.persist(rule);
+        em.flush();
+
+        em.remove(rule);
+        em.flush();
+        em.clear();
+
+        assertNotNull(em.find(State.class, "CA"));
+    }
+
+    @Test
+    void testBracketTypeEnumMappingFlat() {
+        StateTaxRule rule = new StateTaxRule(state, 2024, BracketType.FLAT, 0f);
+        em.persist(rule);
+        em.flush();
+        em.clear();
+        assertEquals(BracketType.FLAT, em.find(StateTaxRule.class, rule.getRuleId()).getBracketType());
+    }
+
+    @Test
+    void testBracketTypeEnumMappingMarginal() {
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, 0f);
+        em.persist(rule);
+        em.flush();
+        em.clear();
+        assertEquals(BracketType.MARGINAL, em.find(StateTaxRule.class, rule.getRuleId()).getBracketType());
+    }
+
+    @Test
+    void testBracketTypeEnumMappingNone() {
+        State state2 = new State("NV", "Nevada");
+        em.persist(state2);
+        em.flush();
+        StateTaxRule rule = new StateTaxRule(state2, 2025, BracketType.NONE, 0f);
+        em.persist(rule);
+        em.flush();
+        em.clear();
+        assertEquals(BracketType.NONE, em.find(StateTaxRule.class, rule.getRuleId()).getBracketType());
+    }
+
+    @Test
     void testFilingThresholdDaysNullAllowed() {
         StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, 0f);
         em.persist(rule);

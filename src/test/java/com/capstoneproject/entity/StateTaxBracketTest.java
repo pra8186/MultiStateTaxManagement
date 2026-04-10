@@ -41,6 +41,64 @@ class StateTaxBracketTest extends EntityTestBase {
     }
 
     @Test
+    void testReadStateTaxBracket() {
+        StateTaxBracket bracket = new StateTaxBracket(
+                state, FilingStatus.MFJ, 2025,
+                new BigDecimal("10000.00"), new BigDecimal("50000.00"), new BigDecimal("0.06"));
+        em.persist(bracket);
+        em.flush();
+        em.clear();
+
+        StateTaxBracket found = em.find(StateTaxBracket.class, bracket.getBracketId());
+        assertNotNull(found);
+        assertEquals(FilingStatus.MFJ, found.getFilingStatus());
+        assertEquals(0, new BigDecimal("0.06").compareTo(found.getRate()));
+    }
+
+    @Test
+    void testUpdateRate() {
+        StateTaxBracket bracket = new StateTaxBracket(
+                state, FilingStatus.SINGLE, 2025,
+                BigDecimal.ZERO, new BigDecimal("10000.00"), new BigDecimal("0.04"));
+        em.persist(bracket);
+        em.flush();
+
+        bracket.setRate(new BigDecimal("0.05"));
+        em.flush();
+        em.clear();
+
+        StateTaxBracket found = em.find(StateTaxBracket.class, bracket.getBracketId());
+        assertEquals(0, new BigDecimal("0.05").compareTo(found.getRate()));
+    }
+
+    @Test
+    void testDeleteBracketStateStillExists() {
+        StateTaxBracket bracket = new StateTaxBracket(
+                state, FilingStatus.SINGLE, 2025,
+                BigDecimal.ZERO, new BigDecimal("10000.00"), new BigDecimal("0.04"));
+        em.persist(bracket);
+        em.flush();
+
+        em.remove(bracket);
+        em.flush();
+        em.clear();
+
+        assertNotNull(em.find(State.class, "CA"));
+    }
+
+    @Test
+    void testFilingStatusEnumMapping() {
+        for (FilingStatus status : FilingStatus.values()) {
+            StateTaxBracket bracket = new StateTaxBracket(
+                    state, status, 2025,
+                    BigDecimal.ZERO, new BigDecimal("10000.00"), new BigDecimal("0.04"));
+            em.persist(bracket);
+        }
+        em.flush();
+        em.clear();
+    }
+
+    @Test
     void testStateNullThrowsException() {
         StateTaxBracket bracket = new StateTaxBracket(
                 null, FilingStatus.SINGLE, 2025,

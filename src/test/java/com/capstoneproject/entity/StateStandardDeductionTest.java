@@ -38,6 +38,49 @@ class StateStandardDeductionTest extends EntityTestBase {
     }
 
     @Test
+    void testReadStateStandardDeduction() {
+        StateStandardDeduction deduction = new StateStandardDeduction(
+                state, FilingStatus.MFJ, 2025, new BigDecimal("10404.00"));
+        em.persist(deduction);
+        em.flush();
+        em.clear();
+
+        StateStandardDeduction found = em.find(StateStandardDeduction.class, deduction.getDeductionId());
+        assertNotNull(found);
+        assertEquals(FilingStatus.MFJ, found.getFilingStatus());
+        assertEquals(0, new BigDecimal("10404.00").compareTo(found.getAmount()));
+    }
+
+    @Test
+    void testUpdateAmount() {
+        StateStandardDeduction deduction = new StateStandardDeduction(
+                state, FilingStatus.SINGLE, 2025, new BigDecimal("5202.00"));
+        em.persist(deduction);
+        em.flush();
+
+        deduction.setAmount(new BigDecimal("5500.00"));
+        em.flush();
+        em.clear();
+
+        StateStandardDeduction found = em.find(StateStandardDeduction.class, deduction.getDeductionId());
+        assertEquals(0, new BigDecimal("5500.00").compareTo(found.getAmount()));
+    }
+
+    @Test
+    void testDeleteDeductionStateStillExists() {
+        StateStandardDeduction deduction = new StateStandardDeduction(
+                state, FilingStatus.SINGLE, 2025, new BigDecimal("5202.00"));
+        em.persist(deduction);
+        em.flush();
+
+        em.remove(deduction);
+        em.flush();
+        em.clear();
+
+        assertNotNull(em.find(State.class, "CA"));
+    }
+
+    @Test
     void testStateNullThrowsException() {
         StateStandardDeduction deduction = new StateStandardDeduction(
                 null, FilingStatus.SINGLE, 2025, new BigDecimal("5202.00"));

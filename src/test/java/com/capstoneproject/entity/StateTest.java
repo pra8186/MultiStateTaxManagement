@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class StateTest extends EntityTestBase {
@@ -38,6 +39,46 @@ class StateTest extends EntityTestBase {
             em.persist(state);
             em.flush();
         });
+    }
+
+    @Test
+    void testReadStateByPrimaryKey() {
+        State state = new State("NY", "New York");
+        em.persist(state);
+        em.flush();
+        em.clear();
+
+        State found = em.find(State.class, "NY");
+        assertNotNull(found);
+        assertEquals("NY", found.getStateCode());
+        assertEquals("New York", found.getStateName());
+    }
+
+    @Test
+    void testUpdateStateName() {
+        State state = new State("CA", "California");
+        em.persist(state);
+        em.flush();
+
+        state.setStateName("California Updated");
+        em.flush();
+        em.clear();
+
+        State found = em.find(State.class, "CA");
+        assertEquals("California Updated", found.getStateName());
+    }
+
+    @Test
+    void testDeleteStateWithNoChildren() {
+        State state = new State("CA", "California");
+        em.persist(state);
+        em.flush();
+
+        em.remove(state);
+        em.flush();
+        em.clear();
+
+        assertNull(em.find(State.class, "CA"));
     }
 
     @Test

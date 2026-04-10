@@ -2,6 +2,7 @@ package com.capstoneproject.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -26,11 +27,13 @@ public class UserRelationship {
     private UUID relationshipId;
 
     @ManyToOne(optional = false)
-    @JoinColumn(name = "user_email", referencedColumnName = "email", nullable = false)
+    @JoinColumn(name = "user_email", referencedColumnName = "email", nullable = false,
+            foreignKey = @ForeignKey(foreignKeyDefinition = "FOREIGN KEY (user_email) REFERENCES users(email) ON DELETE RESTRICT"))
     private User user;
 
     @ManyToOne
-    @JoinColumn(name = "partner_email", referencedColumnName = "email")
+    @JoinColumn(name = "partner_email", referencedColumnName = "email",
+            foreignKey = @ForeignKey(foreignKeyDefinition = "FOREIGN KEY (partner_email) REFERENCES users(email) ON DELETE RESTRICT"))
     private User partner;
 
     @Column(name = "created_at", nullable = false, updatable = false)

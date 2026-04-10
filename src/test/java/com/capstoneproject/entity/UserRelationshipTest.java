@@ -50,6 +50,49 @@ class UserRelationshipTest extends EntityTestBase {
     }
 
     @Test
+    void testUpdatePartner() {
+        User newPartner = new User("new@test.com", "hash789", "New", "Partner", "enc_ssn_003");
+        em.persist(newPartner);
+        em.flush();
+
+        UserRelationship rel = new UserRelationship(user, partner);
+        em.persist(rel);
+        em.flush();
+
+        rel.setPartner(newPartner);
+        em.flush();
+        em.clear();
+
+        UserRelationship found = em.find(UserRelationship.class, rel.getRelationshipId());
+        assertEquals("new@test.com", found.getPartner().getEmail());
+    }
+
+    @Test
+    void testDeleteRelationshipUsersStillExist() {
+        UserRelationship rel = new UserRelationship(user, partner);
+        em.persist(rel);
+        em.flush();
+
+        em.remove(rel);
+        em.flush();
+        em.clear();
+
+        assertNotNull(em.find(User.class, user.getUserId()));
+        assertNotNull(em.find(User.class, partner.getUserId()));
+    }
+
+    @Test
+    void testCreatedAtAutoSet() {
+        UserRelationship rel = new UserRelationship(user, partner);
+        em.persist(rel);
+        em.flush();
+        em.clear();
+
+        UserRelationship found = em.find(UserRelationship.class, rel.getRelationshipId());
+        assertNotNull(found.getCreatedAt());
+    }
+
+    @Test
     void testUserNullThrowsException() {
         UserRelationship rel = new UserRelationship(null, partner);
         assertThrows(PersistenceException.class, () -> {

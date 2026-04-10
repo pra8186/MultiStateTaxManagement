@@ -10,7 +10,7 @@ import jakarta.persistence.Table;
 public class State {
 
     @Id
-    @Column(name = "state_code", columnDefinition = "char(2)", nullable = false, length = 2)
+    @Column(name = "state_code", nullable = false, length = 2)
     private String stateCode;
 
     @Column(name = "state_name", nullable = false)

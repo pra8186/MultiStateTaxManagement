@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class UserTest extends EntityTestBase {
@@ -24,6 +25,46 @@ class UserTest extends EntityTestBase {
         assertEquals("Doe", found.getLastName());
         assertEquals("enc_ssn_001", found.getSsnEncrypted());
         assertNotNull(found.getCreatedAt());
+    }
+
+    @Test
+    void testReadUserByPrimaryKey() {
+        User user = new User("read@test.com", "hash123", "Read", "User", "enc_ssn_read");
+        em.persist(user);
+        em.flush();
+        em.clear();
+
+        User found = em.find(User.class, user.getUserId());
+        assertNotNull(found);
+        assertEquals("read@test.com", found.getEmail());
+        assertEquals("Read", found.getFirstName());
+    }
+
+    @Test
+    void testUpdateUserEmail() {
+        User user = new User("old@test.com", "hash123", "John", "Doe", "enc_ssn_upd");
+        em.persist(user);
+        em.flush();
+
+        user.setEmail("new@test.com");
+        em.flush();
+        em.clear();
+
+        User found = em.find(User.class, user.getUserId());
+        assertEquals("new@test.com", found.getEmail());
+    }
+
+    @Test
+    void testDeleteUserWithNoChildren() {
+        User user = new User("delete@test.com", "hash123", "Del", "User", "enc_ssn_del");
+        em.persist(user);
+        em.flush();
+
+        em.remove(user);
+        em.flush();
+        em.clear();
+
+        assertNull(em.find(User.class, user.getUserId()));
     }
 
     @Test

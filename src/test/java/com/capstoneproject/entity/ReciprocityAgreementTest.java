@@ -37,6 +37,64 @@ class ReciprocityAgreementTest extends EntityTestBase {
     }
 
     @Test
+    void testReadReciprocityAgreement() {
+        ReciprocityAgreement agreement = new ReciprocityAgreement(state1, state2, CreditType.PARTIAL);
+        em.persist(agreement);
+        em.flush();
+        em.clear();
+
+        ReciprocityAgreement found = em.find(ReciprocityAgreement.class, agreement.getAgreementId());
+        assertNotNull(found);
+        assertEquals(CreditType.PARTIAL, found.getCreditType());
+    }
+
+    @Test
+    void testUpdateCreditType() {
+        ReciprocityAgreement agreement = new ReciprocityAgreement(state1, state2, CreditType.FULL);
+        em.persist(agreement);
+        em.flush();
+
+        agreement.setCreditType(CreditType.PARTIAL);
+        em.flush();
+        em.clear();
+
+        ReciprocityAgreement found = em.find(ReciprocityAgreement.class, agreement.getAgreementId());
+        assertEquals(CreditType.PARTIAL, found.getCreditType());
+    }
+
+    @Test
+    void testDeleteAgreementBothStatesStillExist() {
+        ReciprocityAgreement agreement = new ReciprocityAgreement(state1, state2, CreditType.FULL);
+        em.persist(agreement);
+        em.flush();
+
+        em.remove(agreement);
+        em.flush();
+        em.clear();
+
+        assertNotNull(em.find(State.class, "CA"));
+        assertNotNull(em.find(State.class, "NV"));
+    }
+
+    @Test
+    void testCreditTypeEnumMappingFull() {
+        ReciprocityAgreement agreement = new ReciprocityAgreement(state1, state2, CreditType.FULL);
+        em.persist(agreement);
+        em.flush();
+        em.clear();
+        assertEquals(CreditType.FULL, em.find(ReciprocityAgreement.class, agreement.getAgreementId()).getCreditType());
+    }
+
+    @Test
+    void testCreditTypeEnumMappingPartial() {
+        ReciprocityAgreement agreement = new ReciprocityAgreement(state1, state2, CreditType.PARTIAL);
+        em.persist(agreement);
+        em.flush();
+        em.clear();
+        assertEquals(CreditType.PARTIAL, em.find(ReciprocityAgreement.class, agreement.getAgreementId()).getCreditType());
+    }
+
+    @Test
     void testState1NullThrowsException() {
         ReciprocityAgreement agreement = new ReciprocityAgreement(null, state2, CreditType.FULL);
         assertThrows(PersistenceException.class, () -> {

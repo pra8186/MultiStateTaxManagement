@@ -51,6 +51,100 @@ class WorkDayEntryTest extends EntityTestBase {
     }
 
     @Test
+    void testReadWorkDayEntry() {
+        WorkDayEntry entry = new WorkDayEntry(
+                taxProfile, state,
+                LocalDate.of(2025, 2, 1), LocalDate.of(2025, 2, 28),
+                new BigDecimal("4000.00"), WorkType.ONSITE);
+        em.persist(entry);
+        em.flush();
+        em.clear();
+
+        WorkDayEntry found = em.find(WorkDayEntry.class, entry.getEntryId());
+        assertNotNull(found);
+        assertEquals(LocalDate.of(2025, 2, 1), found.getStartDate());
+        assertEquals(WorkType.ONSITE, found.getWorkType());
+    }
+
+    @Test
+    void testUpdateIncome() {
+        WorkDayEntry entry = new WorkDayEntry(
+                taxProfile, state,
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31),
+                new BigDecimal("5000.00"), WorkType.REMOTE);
+        em.persist(entry);
+        em.flush();
+
+        entry.setIncome(new BigDecimal("7500.00"));
+        em.flush();
+        em.clear();
+
+        WorkDayEntry found = em.find(WorkDayEntry.class, entry.getEntryId());
+        assertEquals(0, new BigDecimal("7500.00").compareTo(found.getIncome()));
+    }
+
+    @Test
+    void testDeleteEntryTaxProfileAndStateStillExist() {
+        WorkDayEntry entry = new WorkDayEntry(
+                taxProfile, state,
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31),
+                new BigDecimal("5000.00"), WorkType.REMOTE);
+        em.persist(entry);
+        em.flush();
+
+        em.remove(entry);
+        em.flush();
+        em.clear();
+
+        assertNotNull(em.find(TaxProfile.class, taxProfile.getProfileId()));
+        assertNotNull(em.find(State.class, "CA"));
+    }
+
+    @Test
+    void testWorkTypeEnumMappingRemote() {
+        WorkDayEntry entry = new WorkDayEntry(taxProfile, state,
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 5),
+                new BigDecimal("1000.00"), WorkType.REMOTE);
+        em.persist(entry);
+        em.flush();
+        em.clear();
+        assertEquals(WorkType.REMOTE, em.find(WorkDayEntry.class, entry.getEntryId()).getWorkType());
+    }
+
+    @Test
+    void testWorkTypeEnumMappingOnsite() {
+        WorkDayEntry entry = new WorkDayEntry(taxProfile, state,
+                LocalDate.of(2025, 2, 1), LocalDate.of(2025, 2, 5),
+                new BigDecimal("1000.00"), WorkType.ONSITE);
+        em.persist(entry);
+        em.flush();
+        em.clear();
+        assertEquals(WorkType.ONSITE, em.find(WorkDayEntry.class, entry.getEntryId()).getWorkType());
+    }
+
+    @Test
+    void testWorkTypeEnumMappingConference() {
+        WorkDayEntry entry = new WorkDayEntry(taxProfile, state,
+                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 3, 5),
+                new BigDecimal("1000.00"), WorkType.CONFERENCE);
+        em.persist(entry);
+        em.flush();
+        em.clear();
+        assertEquals(WorkType.CONFERENCE, em.find(WorkDayEntry.class, entry.getEntryId()).getWorkType());
+    }
+
+    @Test
+    void testWorkTypeEnumMappingRelocation() {
+        WorkDayEntry entry = new WorkDayEntry(taxProfile, state,
+                LocalDate.of(2025, 4, 1), LocalDate.of(2025, 4, 5),
+                new BigDecimal("1000.00"), WorkType.RELOCATION);
+        em.persist(entry);
+        em.flush();
+        em.clear();
+        assertEquals(WorkType.RELOCATION, em.find(WorkDayEntry.class, entry.getEntryId()).getWorkType());
+    }
+
+    @Test
     void testTaxProfileNullThrowsException() {
         WorkDayEntry entry = new WorkDayEntry(
                 null, state,
