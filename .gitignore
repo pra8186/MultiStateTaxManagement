@@ -1,6 +1,3 @@
-# Maven
-target/
-
 # IDE — IntelliJ
 .idea/
 *.iml
@@ -31,3 +28,9 @@ Thumbs.db
 *.jar
 *.war
 *.ear
+
+# Gradle
+build/
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
