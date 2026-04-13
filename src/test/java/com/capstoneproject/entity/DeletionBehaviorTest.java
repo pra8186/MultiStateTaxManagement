@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -121,7 +122,7 @@ class DeletionBehaviorTest extends EntityTestBase {
         em.persist(state);
         em.flush();
 
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, 0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
         em.persist(rule);
         em.flush();
 

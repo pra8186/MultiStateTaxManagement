@@ -1,6 +1,7 @@
 package com.capstoneproject.entity;
 
 import jakarta.persistence.PersistenceException;
+import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -145,5 +146,26 @@ class UserTest extends EntityTestBase {
         em.flush();
 
         assertNotNull(user.getCreatedAt());
+    }
+
+    @Test
+    void testInvalidEmailFormatThrowsException() {
+        User user = new User("not-an-email", "hash123", "John", "Doe", "enc_ssn_invalid");
+        assertThrows(ConstraintViolationException.class, () -> {
+            em.persist(user);
+            em.flush();
+        });
+    }
+
+    @Test
+    void testValidEmailFormatsAccepted() {
+        User user = new User("user@example.com", "hash123", "John", "Doe", "enc_ssn_valid");
+        em.persist(user);
+        em.flush();
+        em.clear();
+
+        User found = em.find(User.class, user.getUserId());
+        assertNotNull(found);
+        assertEquals("user@example.com", found.getEmail());
     }
 }

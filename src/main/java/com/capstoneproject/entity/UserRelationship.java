@@ -16,8 +16,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "user_relationships", indexes = {
-        @Index(name = "idx_user_relationships_user_email", columnList = "user_email"),
-        @Index(name = "idx_user_relationships_partner_email", columnList = "partner_email")
+        @Index(name = "idx_user_relationships_user_id", columnList = "user_id"),
+        @Index(name = "idx_user_relationships_partner_id", columnList = "partner_id")
 })
 public class UserRelationship {
 
@@ -27,13 +27,13 @@ public class UserRelationship {
     private UUID relationshipId;
 
     @ManyToOne(optional = false)
-    @JoinColumn(name = "user_email", referencedColumnName = "email", nullable = false,
-            foreignKey = @ForeignKey(foreignKeyDefinition = "FOREIGN KEY (user_email) REFERENCES users(email) ON DELETE RESTRICT"))
+    @JoinColumn(name = "user_id", referencedColumnName = "user_id", nullable = false,
+            foreignKey = @ForeignKey(foreignKeyDefinition = "FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE RESTRICT"))
     private User user;
 
     @ManyToOne
-    @JoinColumn(name = "partner_email", referencedColumnName = "email",
-            foreignKey = @ForeignKey(foreignKeyDefinition = "FOREIGN KEY (partner_email) REFERENCES users(email) ON DELETE RESTRICT"))
+    @JoinColumn(name = "partner_id", referencedColumnName = "user_id",
+            foreignKey = @ForeignKey(foreignKeyDefinition = "FOREIGN KEY (partner_id) REFERENCES users(user_id) ON DELETE RESTRICT"))
     private User partner;
 
     @Column(name = "created_at", nullable = false, updatable = false)

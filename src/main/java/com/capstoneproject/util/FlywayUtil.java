@@ -9,17 +9,18 @@ public final class FlywayUtil {
     private FlywayUtil() {
     }
 
+    private static Flyway buildFlyway() {
+        Dotenv dotenv = Dotenv.load();
+        return Flyway.configure()
+                .dataSource(dotenv.get("DB_URL"), dotenv.get("DB_USER"), dotenv.get("DB_PASSWORD"))
+                .locations("classpath:db/migration")
+                .cleanDisabled(false)
+                .load();
+    }
+
     public static void migrate() {
         try {
-            Dotenv dotenv = Dotenv.load();
-            Flyway flyway = Flyway.configure()
-                    .dataSource(
-                            dotenv.get("DB_URL"),
-                            dotenv.get("DB_USER"),
-                            dotenv.get("DB_PASSWORD"))
-                    .locations("classpath:db/migration")
-                    .load();
-            flyway.migrate();
+            buildFlyway().migrate();
         } catch (Exception e) {
             throw new RuntimeException("Flyway migration failed: " + e.getMessage(), e);
         }
@@ -27,16 +28,7 @@ public final class FlywayUtil {
 
     public static void clean() {
         try {
-            Dotenv dotenv = Dotenv.load();
-            Flyway flyway = Flyway.configure()
-                    .dataSource(
-                            dotenv.get("DB_URL"),
-                            dotenv.get("DB_USER"),
-                            dotenv.get("DB_PASSWORD"))
-                    .locations("classpath:db/migration")
-                    .cleanDisabled(false)
-                    .load();
-            flyway.clean();
+            buildFlyway().clean();
         } catch (Exception e) {
             throw new RuntimeException("Flyway clean failed: " + e.getMessage(), e);
         }
@@ -44,15 +36,7 @@ public final class FlywayUtil {
 
     public static MigrationInfoService info() {
         try {
-            Dotenv dotenv = Dotenv.load();
-            Flyway flyway = Flyway.configure()
-                    .dataSource(
-                            dotenv.get("DB_URL"),
-                            dotenv.get("DB_USER"),
-                            dotenv.get("DB_PASSWORD"))
-                    .locations("classpath:db/migration")
-                    .load();
-            return flyway.info();
+            return buildFlyway().info();
         } catch (Exception e) {
             throw new RuntimeException("Flyway info failed: " + e.getMessage(), e);
         }

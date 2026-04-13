@@ -32,8 +32,8 @@ class UserRelationshipTest extends EntityTestBase {
 
         UserRelationship found = em.find(UserRelationship.class, rel.getRelationshipId());
         assertNotNull(found);
-        assertEquals(user.getEmail(), found.getUser().getEmail());
-        assertEquals(partner.getEmail(), found.getPartner().getEmail());
+        assertEquals(user.getUserId(), found.getUser().getUserId());
+        assertEquals(partner.getUserId(), found.getPartner().getUserId());
         assertNotNull(found.getCreatedAt());
     }
 
@@ -64,7 +64,7 @@ class UserRelationshipTest extends EntityTestBase {
         em.clear();
 
         UserRelationship found = em.find(UserRelationship.class, rel.getRelationshipId());
-        assertEquals("new@test.com", found.getPartner().getEmail());
+        assertEquals(newPartner.getUserId(), found.getPartner().getUserId());
     }
 
     @Test

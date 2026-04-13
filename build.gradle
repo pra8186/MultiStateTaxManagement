@@ -26,6 +26,8 @@ dependencies {
     implementation 'org.hibernate.orm:hibernate-hikaricp:6.4.4.Final'
     implementation 'org.flywaydb:flyway-core:10.10.0'
     implementation 'org.flywaydb:flyway-database-postgresql:10.10.0'
+    implementation 'org.hibernate.validator:hibernate-validator:8.0.1.Final'
+    implementation 'org.glassfish.expressly:expressly:5.0.0'
 
     testImplementation 'com.h2database:h2:2.2.224'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'

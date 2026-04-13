@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Entity
@@ -42,13 +43,13 @@ public class StateTaxRule {
     @Column(name = "filing_threshold_days")
     private Integer filingThresholdDays;
 
-    @Column(name = "dependent_exemption", nullable = false, columnDefinition = "float default 0")
-    private float dependentExemption = 0;
+    @Column(name = "dependent_exemption", nullable = false, columnDefinition = "DECIMAL DEFAULT 0")
+    private BigDecimal dependentExemption = BigDecimal.ZERO;
 
     protected StateTaxRule() {
     }
 
-    public StateTaxRule(State state, int taxYear, BracketType bracketType, float dependentExemption) {
+    public StateTaxRule(State state, int taxYear, BracketType bracketType, BigDecimal dependentExemption) {
         this.state = state;
         this.taxYear = taxYear;
         this.bracketType = bracketType;
@@ -91,11 +92,11 @@ public class StateTaxRule {
         this.filingThresholdDays = filingThresholdDays;
     }
 
-    public float getDependentExemption() {
+    public BigDecimal getDependentExemption() {
         return dependentExemption;
     }
 
-    public void setDependentExemption(float dependentExemption) {
+    public void setDependentExemption(BigDecimal dependentExemption) {
         this.dependentExemption = dependentExemption;
     }
 }

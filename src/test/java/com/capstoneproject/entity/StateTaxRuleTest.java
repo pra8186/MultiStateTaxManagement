@@ -4,6 +4,8 @@ import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -22,7 +24,7 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testPersistAndRetrieveStateTaxRule() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, 1500.0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, new BigDecimal("1500.00"));
         rule.setFilingThresholdDays(30);
         em.persist(rule);
         em.flush();
@@ -34,12 +36,12 @@ class StateTaxRuleTest extends EntityTestBase {
         assertEquals(2025, found.getTaxYear());
         assertEquals(BracketType.MARGINAL, found.getBracketType());
         assertEquals(30, found.getFilingThresholdDays());
-        assertEquals(1500.0f, found.getDependentExemption(), 0.01f);
+        assertEquals(0, new BigDecimal("1500.00").compareTo(found.getDependentExemption()));
     }
 
     @Test
     void testReadStateTaxRule() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, 500.0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, new BigDecimal("500.00"));
         em.persist(rule);
         em.flush();
         em.clear();
@@ -47,26 +49,26 @@ class StateTaxRuleTest extends EntityTestBase {
         StateTaxRule found = em.find(StateTaxRule.class, rule.getRuleId());
         assertNotNull(found);
         assertEquals(BracketType.FLAT, found.getBracketType());
-        assertEquals(500.0f, found.getDependentExemption(), 0.01f);
+        assertEquals(0, new BigDecimal("500.00").compareTo(found.getDependentExemption()));
     }
 
     @Test
     void testUpdateDependentExemption() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, 1000.0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, new BigDecimal("1000.00"));
         em.persist(rule);
         em.flush();
 
-        rule.setDependentExemption(2000.0f);
+        rule.setDependentExemption(new BigDecimal("2000.00"));
         em.flush();
         em.clear();
 
         StateTaxRule found = em.find(StateTaxRule.class, rule.getRuleId());
-        assertEquals(2000.0f, found.getDependentExemption(), 0.01f);
+        assertEquals(0, new BigDecimal("2000.00").compareTo(found.getDependentExemption()));
     }
 
     @Test
     void testDeleteRuleStateStillExists() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, 0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, BigDecimal.ZERO);
         em.persist(rule);
         em.flush();
 
@@ -79,7 +81,7 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testBracketTypeEnumMappingFlat() {
-        StateTaxRule rule = new StateTaxRule(state, 2024, BracketType.FLAT, 0f);
+        StateTaxRule rule = new StateTaxRule(state, 2024, BracketType.FLAT, BigDecimal.ZERO);
         em.persist(rule);
         em.flush();
         em.clear();
@@ -88,7 +90,7 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testBracketTypeEnumMappingMarginal() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, 0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
         em.persist(rule);
         em.flush();
         em.clear();
@@ -100,7 +102,7 @@ class StateTaxRuleTest extends EntityTestBase {
         State state2 = new State("NV", "Nevada");
         em.persist(state2);
         em.flush();
-        StateTaxRule rule = new StateTaxRule(state2, 2025, BracketType.NONE, 0f);
+        StateTaxRule rule = new StateTaxRule(state2, 2025, BracketType.NONE, BigDecimal.ZERO);
         em.persist(rule);
         em.flush();
         em.clear();
@@ -109,7 +111,7 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testFilingThresholdDaysNullAllowed() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, 0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.FLAT, BigDecimal.ZERO);
         em.persist(rule);
         em.flush();
         em.clear();
@@ -120,7 +122,7 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testStateNullThrowsException() {
-        StateTaxRule rule = new StateTaxRule(null, 2025, BracketType.MARGINAL, 0f);
+        StateTaxRule rule = new StateTaxRule(null, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
         assertThrows(PersistenceException.class, () -> {
             em.persist(rule);
             em.flush();
@@ -129,7 +131,7 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testBracketTypeNullThrowsException() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, null, 0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, null, BigDecimal.ZERO);
         assertThrows(PersistenceException.class, () -> {
             em.persist(rule);
             em.flush();
@@ -138,11 +140,11 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testDuplicateStateAndYearThrowsException() {
-        StateTaxRule rule1 = new StateTaxRule(state, 2025, BracketType.MARGINAL, 0f);
+        StateTaxRule rule1 = new StateTaxRule(state, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
         em.persist(rule1);
         em.flush();
 
-        StateTaxRule rule2 = new StateTaxRule(state, 2025, BracketType.FLAT, 100f);
+        StateTaxRule rule2 = new StateTaxRule(state, 2025, BracketType.FLAT, new BigDecimal("100.00"));
         assertThrows(PersistenceException.class, () -> {
             em.persist(rule2);
             em.flush();
@@ -151,8 +153,8 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testSameStateDifferentYearAllowed() {
-        StateTaxRule rule1 = new StateTaxRule(state, 2024, BracketType.MARGINAL, 0f);
-        StateTaxRule rule2 = new StateTaxRule(state, 2025, BracketType.MARGINAL, 0f);
+        StateTaxRule rule1 = new StateTaxRule(state, 2024, BracketType.MARGINAL, BigDecimal.ZERO);
+        StateTaxRule rule2 = new StateTaxRule(state, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
         em.persist(rule1);
         em.persist(rule2);
         em.flush();
@@ -163,7 +165,7 @@ class StateTaxRuleTest extends EntityTestBase {
 
     @Test
     void testRelationshipToStateCorrect() {
-        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.NONE, 0f);
+        StateTaxRule rule = new StateTaxRule(state, 2025, BracketType.NONE, BigDecimal.ZERO);
         em.persist(rule);
         em.flush();
         em.clear();

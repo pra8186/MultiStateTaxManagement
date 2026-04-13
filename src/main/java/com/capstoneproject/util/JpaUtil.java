@@ -12,14 +12,16 @@ public final class JpaUtil {
     private static final EntityManagerFactory ENTITY_MANAGER_FACTORY;
 
     static {
-        Dotenv dotenv = Dotenv.load();
-
-        Map<String, String> overrides = new HashMap<>();
-        overrides.put("jakarta.persistence.jdbc.url", dotenv.get("DB_URL"));
-        overrides.put("jakarta.persistence.jdbc.user", dotenv.get("DB_USER"));
-        overrides.put("jakarta.persistence.jdbc.password", dotenv.get("DB_PASSWORD"));
-
-        ENTITY_MANAGER_FACTORY = Persistence.createEntityManagerFactory("capstoneproject", overrides);
+        try {
+            Dotenv dotenv = Dotenv.load();
+            Map<String, String> overrides = new HashMap<>();
+            overrides.put("jakarta.persistence.jdbc.url", dotenv.get("DB_URL"));
+            overrides.put("jakarta.persistence.jdbc.user", dotenv.get("DB_USER"));
+            overrides.put("jakarta.persistence.jdbc.password", dotenv.get("DB_PASSWORD"));
+            ENTITY_MANAGER_FACTORY = Persistence.createEntityManagerFactory("capstoneproject", overrides);
+        } catch (Exception e) {
+            throw new ExceptionInInitializerError("Failed to initialize EntityManagerFactory. Check .env file: " + e.getMessage());
+        }
     }
 
     private JpaUtil() {

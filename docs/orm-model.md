@@ -13,6 +13,7 @@ ORM model layer for a multi-state tax calculation system. Java 17, JPA 3.0, Hibe
 - H2 (in-memory test database)
 - HikariCP (connection pooling)
 - Flyway 10.10.0 (database migrations)
+- Hibernate Validator 8.0.1.Final (Bean Validation)
 - dotenv-java 3.0.0 (environment config)
 - JUnit 5.10.2
 - Gradle
@@ -31,7 +32,7 @@ capstoneproject/
 │   │   └── resources/
 │   │       ├── META-INF/
 │   │       │   └── persistence.xml  → JPA and Hibernate configuration (PostgreSQL, HikariCP)
-│   │       └── db/migration/        → Flyway SQL migration files (V1 through V10)
+│   │       └── db/migration/        → Flyway SQL migration files (V1 through V12)
 │   └── test/
 │       ├── java/com/capstoneproject/
 │       │   ├── entity/              → Entity unit tests and EntityTestBase
@@ -54,7 +55,7 @@ capstoneproject/
 |---|---|---|
 | `State` | `states` | US state codes and names (base lookup table) |
 | `User` | `users` | Registered users with encrypted credentials |
-| `UserRelationship` | `user_relationships` | Relationships between users (e.g., spouse) linked by email |
+| `UserRelationship` | `user_relationships` | Relationships between users (e.g., spouse) linked by user_id |
 | `TaxProfile` | `tax_profiles` | A user's tax filing profile for a given year |
 | `WorkDayEntry` | `work_day_entries` | Days worked in a specific state with income earned |
 | `StateTaxRule` | `state_tax_rules` | State-level tax rules (bracket type, thresholds, exemptions) |
@@ -106,7 +107,7 @@ Flyway migration files in `src/main/resources/db/migration/`:
 |---|---|
 | `V1__create_states_table.sql` | States lookup table, VARCHAR(2) primary key |
 | `V2__create_users_table.sql` | Users with unique email/SSN, auto-generated UUID, timestamps |
-| `V3__create_user_relationships_table.sql` | User relationships with FK to users.email, RESTRICT |
+| `V3__create_user_relationships_table.sql` | User relationships (original schema with email-based FKs, superseded by V12) |
 | `V4__create_tax_profiles_table.sql` | Tax profiles with FK to users/states, CHECK on filing_status, unique (user_id, tax_year) |
 | `V5__create_work_day_entries_table.sql` | Work day entries with FK to tax_profiles/states, CHECK on income/work_type |
 | `V6__create_state_tax_rules_table.sql` | State tax rules with FK to states, CHECK on bracket_type, unique (state_code, tax_year) |
@@ -114,6 +115,8 @@ Flyway migration files in `src/main/resources/db/migration/`:
 | `V8__create_state_standard_deductions_table.sql` | Standard deductions with FK to states, unique (state_code, tax_year, filing_status) |
 | `V9__create_reciprocity_agreements_table.sql` | Reciprocity agreements with two FKs to states, unique (state1, state2) |
 | `V10__create_federal_tax_brackets_table.sql` | Federal tax brackets, CHECK on filing_status, no foreign keys |
+| `V11__alter_state_tax_rules_dependent_exemption_to_decimal.sql` | Alter dependent_exemption from REAL to DECIMAL |
+| `V12__alter_user_relationships_to_user_id.sql` | Change user_relationships FKs from email-based to user_id-based |
 
 - Migrations run automatically in integration tests via `FlywayUtil.clean()` + `FlywayUtil.migrate()`
 - For programmatic use: call `FlywayUtil.migrate()` at application startup

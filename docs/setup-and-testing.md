@@ -18,7 +18,7 @@ Run against H2 with `create-drop` schema. No PostgreSQL needed. Cover:
 
 Run against a real PostgreSQL database. Cover:
 
-- Flyway migration execution (all 10 migration files)
+- Flyway migration execution (all 12 migration files)
 - Hibernate schema validation (entities match Flyway-created tables)
 - HikariCP connection pool verification
 - Entity-to-table mapping (all 10 entities queryable)
@@ -28,11 +28,11 @@ Run against a real PostgreSQL database. Cover:
 | Class | What it covers |
 |---|---|
 | `StateTest` | CRUD, null constraints, duplicate PK |
-| `UserTest` | CRUD, null constraints, unique email/SSN, createdAt |
+| `UserTest` | CRUD, null constraints, unique email/SSN, createdAt, @Email validation |
 | `UserRelationshipTest` | CRUD, nullable partner, user reference, createdAt |
 | `TaxProfileTest` | CRUD, relationships to User/State, unique (user_id, tax_year), all FilingStatus values |
 | `WorkDayEntryTest` | CRUD, relationships to TaxProfile/State, all WorkType values, null constraints |
-| `StateTaxRuleTest` | CRUD, relationship to State, all BracketType values, nullable threshold, unique (state, year) |
+| `StateTaxRuleTest` | CRUD, relationship to State, all BracketType values, nullable threshold, unique (state, year), BigDecimal dependentExemption |
 | `StateTaxBracketTest` | CRUD, relationship to State, FilingStatus mapping, null constraints |
 | `StateStandardDeductionTest` | CRUD, relationship to State, unique (state, year, status) |
 | `ReciprocityAgreementTest` | CRUD, both State relationships, CreditType mapping, unique state pair, reversed pair allowed |
