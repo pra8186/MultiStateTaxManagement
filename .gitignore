@@ -1,14 +1,14 @@
-# IDE — IntelliJ
+# IDE - IntelliJ
 .idea/
 *.iml
 out/
 
-# IDE — Eclipse
+# IDE - Eclipse
 .classpath
 .project
 .settings/
 
-# IDE — VS Code
+# IDE - VS Code
 .vscode/
 
 # OS
@@ -34,3 +34,11 @@ build/
 .gradle/
 gradle-app.setting
 !gradle-wrapper.jar
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
