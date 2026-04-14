@@ -1,5 +1,44 @@
+<<<<<<< HEAD
 .env
 venv/
 __pycache__/
 *.pyc
 pyvenv.cfg
+=======
+# IDE — IntelliJ
+.idea/
+*.iml
+out/
+
+# IDE — Eclipse
+.classpath
+.project
+.settings/
+
+# IDE — VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+
+# Compiled classes
+*.class
+
+# Log files
+*.log
+
+# Package files
+*.jar
+*.war
+*.ear
+
+# Gradle
+build/
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+>>>>>>> origin/dev
