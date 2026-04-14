@@ -14,3 +14,7 @@ git clone <repo-url> && cd capstoneproject
 cp .env.example .env   # then edit with your PostgreSQL credentials
 ./gradlew test          # run unit tests (no PostgreSQL needed)
 ```
+
+## Test Coverage
+
+Code coverage is enforced at **minimum 80%** via JaCoCo. Run `./gradlew -I init-springboot.gradle clean test jacocoTestReport` to generate the report at `build/reports/jacoco/test/html/index.html`.

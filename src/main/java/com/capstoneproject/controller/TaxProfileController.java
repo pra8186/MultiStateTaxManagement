@@ -1,0 +1,49 @@
+package com.capstoneproject.controller;
+
+import com.capstoneproject.dto.CreateTaxProfileRequest;
+import com.capstoneproject.dto.TaxProfileResponse;
+import com.capstoneproject.exception.DuplicateProfileException;
+import com.capstoneproject.exception.ValidationException;
+import com.capstoneproject.service.TaxProfileService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+@RestController
+@RequestMapping("/api/v1/profiles")
+public class TaxProfileController {
+
+    private static final Logger LOGGER = Logger.getLogger(TaxProfileController.class.getName());
+
+    private final TaxProfileService taxProfileService;
+
+    public TaxProfileController(TaxProfileService taxProfileService) {
+        this.taxProfileService = taxProfileService;
+    }
+
+    @PostMapping
+    public ResponseEntity<TaxProfileResponse> createTaxProfile(
+            @RequestBody CreateTaxProfileRequest request) {
+        try {
+            TaxProfileResponse response = taxProfileService.createTaxProfile(request);
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } catch (ValidationException e) {
+            LOGGER.log(Level.WARNING, "Validation error creating tax profile: {0}", e.getMessage());
+            TaxProfileResponse errorResponse = new TaxProfileResponse(e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        } catch (DuplicateProfileException e) {
+            LOGGER.log(Level.WARNING, "Duplicate profile error: {0}", e.getMessage());
+            TaxProfileResponse errorResponse = new TaxProfileResponse(e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        } catch (Exception e) {
+            LOGGER.log(Level.SEVERE, "Error creating tax profile", e);
+            TaxProfileResponse errorResponse = new TaxProfileResponse("Internal server error: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+}
