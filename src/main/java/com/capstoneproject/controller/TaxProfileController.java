@@ -1,6 +1,7 @@
 package com.capstoneproject.controller;
 
 import com.capstoneproject.dto.CreateTaxProfileRequest;
+import com.capstoneproject.dto.ErrorResponse;
 import com.capstoneproject.dto.TaxProfileResponse;
 import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
@@ -27,22 +28,26 @@ public class TaxProfileController {
     }
 
     @PostMapping
-    public ResponseEntity<TaxProfileResponse> createTaxProfile(
+    public ResponseEntity<?> createTaxProfile(
             @RequestBody CreateTaxProfileRequest request) {
         try {
             TaxProfileResponse response = taxProfileService.createTaxProfile(request);
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (ValidationException e) {
             LOGGER.log(Level.WARNING, "Validation error creating tax profile: {0}", e.getMessage());
-            TaxProfileResponse errorResponse = new TaxProfileResponse(e.getMessage());
+            ErrorResponse errorResponse = new ErrorResponse(
+                    HttpStatus.BAD_REQUEST.value(), "Validation Error", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
         } catch (DuplicateProfileException e) {
             LOGGER.log(Level.WARNING, "Duplicate profile error: {0}", e.getMessage());
-            TaxProfileResponse errorResponse = new TaxProfileResponse(e.getMessage());
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+            ErrorResponse errorResponse = new ErrorResponse(
+                    HttpStatus.CONFLICT.value(), "Duplicate Profile", e.getMessage());
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, "Error creating tax profile", e);
-            TaxProfileResponse errorResponse = new TaxProfileResponse("Internal server error: " + e.getMessage());
+            ErrorResponse errorResponse = new ErrorResponse(
+                    HttpStatus.INTERNAL_SERVER_ERROR.value(), "Internal Server Error",
+                    "An unexpected error occurred. Please try again later.");
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }

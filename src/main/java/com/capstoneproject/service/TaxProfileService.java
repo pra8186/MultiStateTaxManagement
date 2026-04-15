@@ -10,35 +10,29 @@ import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
 import com.capstoneproject.repository.TaxProfileRepository;
-import com.capstoneproject.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.UUID;
+import java.time.Year;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
 @Service
 public class TaxProfileService {
 
     private static final Logger LOGGER = Logger.getLogger(TaxProfileService.class.getName());
 
-    private static final Pattern EMAIL_PATTERN = Pattern.compile(
-            "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
-
     private static final int MIN_TAX_YEAR = 2000;
-    private static final int MAX_TAX_YEAR = 2030;
     private static final String DEFAULT_FILING_STATUS = "SINGLE";
     private static final int DEFAULT_DEPENDENT_COUNT = 0;
 
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final StateRepository stateRepository;
     private final TaxProfileRepository taxProfileRepository;
 
-    public TaxProfileService(UserRepository userRepository,
+    public TaxProfileService(UserService userService,
                              StateRepository stateRepository,
                              TaxProfileRepository taxProfileRepository) {
-        this.userRepository = userRepository;
+        this.userService = userService;
         this.stateRepository = stateRepository;
         this.taxProfileRepository = taxProfileRepository;
     }
@@ -48,6 +42,8 @@ public class TaxProfileService {
         String firstName = request.getFirstName();
         String lastName = request.getLastName();
         String email = request.getEmail();
+        String password = request.getPassword();
+        String ssn = request.getSsn();
         String homeStateName = request.getHomeState();
         int taxYear = request.getTaxYear();
         String filingStatus = request.getFilingStatus();
@@ -57,24 +53,17 @@ public class TaxProfileService {
                 ? DEFAULT_FILING_STATUS : filingStatus.trim().toUpperCase();
         int resolvedDependentCount = (dependentCount == null) ? DEFAULT_DEPENDENT_COUNT : dependentCount;
 
-        validateFirstName(firstName);
-        validateLastName(lastName);
-        validateEmail(email);
-        validateEmailUnique(email);
         validateStateName(homeStateName);
         validateFilingStatus(resolvedFilingStatus);
         validateTaxYear(taxYear);
         validateDependentCount(resolvedDependentCount);
 
-        State state = lookupState(homeStateName);
-        FilingStatus status = FilingStatus.valueOf(resolvedFilingStatus);
-
-        String passwordHash = "placeholder_hash_" + UUID.randomUUID();
-        String ssnEncrypted = "placeholder_ssn_" + UUID.randomUUID();
-        User user = new User(email, passwordHash, firstName, lastName, ssnEncrypted);
-        user = userRepository.save(user);
+        User user = userService.findOrCreateUser(email, firstName, lastName, password, ssn);
 
         validateNoDuplicateProfile(user, taxYear);
+
+        State state = lookupState(homeStateName);
+        FilingStatus status = FilingStatus.valueOf(resolvedFilingStatus);
 
         TaxProfile taxProfile = new TaxProfile(user, state, taxYear, status);
         taxProfile.setDependentCount(resolvedDependentCount);
@@ -98,33 +87,6 @@ public class TaxProfileService {
         return response;
     }
 
-    private void validateFirstName(String firstName) {
-        if (firstName == null || firstName.trim().isEmpty()) {
-            throw new ValidationException("First name is required and cannot be empty.");
-        }
-    }
-
-    private void validateLastName(String lastName) {
-        if (lastName == null || lastName.trim().isEmpty()) {
-            throw new ValidationException("Last name is required and cannot be empty.");
-        }
-    }
-
-    private void validateEmail(String email) {
-        if (email == null || email.trim().isEmpty()) {
-            throw new ValidationException("Email is required and cannot be empty.");
-        }
-        if (!EMAIL_PATTERN.matcher(email).matches()) {
-            throw new ValidationException("Invalid email format: " + email);
-        }
-    }
-
-    private void validateEmailUnique(String email) {
-        if (userRepository.existsByEmail(email)) {
-            throw new ValidationException("Email already exists: " + email);
-        }
-    }
-
     private void validateStateName(String stateName) {
         if (stateName == null || stateName.trim().isEmpty()) {
             throw new ValidationException("State name is required and cannot be empty.");
@@ -141,9 +103,10 @@ public class TaxProfileService {
     }
 
     private void validateTaxYear(int taxYear) {
-        if (taxYear < MIN_TAX_YEAR || taxYear > MAX_TAX_YEAR) {
+        int currentYear = Year.now().getValue();
+        if (taxYear < MIN_TAX_YEAR || taxYear > currentYear) {
             throw new ValidationException(
-                    "Tax year must be between " + MIN_TAX_YEAR + " and " + MAX_TAX_YEAR + ".");
+                    "Tax year must be between " + MIN_TAX_YEAR + " and " + currentYear + ".");
         }
     }
 

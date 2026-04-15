@@ -19,10 +19,6 @@ public class TaxProfileResponse {
     public TaxProfileResponse() {
     }
 
-    public TaxProfileResponse(String message) {
-        this.message = message;
-    }
-
     public TaxProfileResponse(String message, UUID userId, String firstName, String lastName,
                               String email, UUID profileId, String homeStateCode,
                               String homeStateName, int taxYear, String filingStatus,

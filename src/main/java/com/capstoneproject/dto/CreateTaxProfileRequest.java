@@ -5,6 +5,8 @@ public class CreateTaxProfileRequest {
     private String firstName;
     private String lastName;
     private String email;
+    private String password;
+    private String ssn;
     private String homeState;
     private int taxYear;
     private String filingStatus;
@@ -35,6 +37,22 @@ public class CreateTaxProfileRequest {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public String getSsn() {
+        return ssn;
+    }
+
+    public void setSsn(String ssn) {
+        this.ssn = ssn;
     }
 
     public String getHomeState() {

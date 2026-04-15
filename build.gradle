@@ -1,10 +1,5 @@
 plugins {
     id 'java'
-    id 'application'
-}
-
-application {
-    mainClass = 'com.capstoneproject.App'
 }
 
 group = 'com.capstoneproject'
@@ -38,10 +33,6 @@ dependencies {
     testImplementation 'com.h2database:h2:2.2.224'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-run {
-    standardInput = System.in
 }
 
 test {
