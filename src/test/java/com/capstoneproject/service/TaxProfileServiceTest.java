@@ -8,14 +8,13 @@ import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
 import com.capstoneproject.repository.TaxProfileRepository;
 import com.capstoneproject.repository.UserRepository;
+import com.capstoneproject.util.SsnEncryptionUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
-
-import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,6 +38,9 @@ class TaxProfileServiceTest {
 
     @Autowired
     private StateRepository stateRepository;
+
+    @Autowired
+    private SsnEncryptionUtil ssnEncryptionUtil;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -205,8 +207,8 @@ class TaxProfileServiceTest {
 
         var user = userRepository.findByEmail("ssntest@example.com").orElseThrow();
         assertNotEquals(plainSsn, user.getSsnEncrypted());
-        String decoded = new String(Base64.getDecoder().decode(user.getSsnEncrypted()));
-        assertEquals(plainSsn, decoded);
+        String decrypted = ssnEncryptionUtil.decrypt(user.getSsnEncrypted());
+        assertEquals(plainSsn, decrypted);
     }
 
     @Test

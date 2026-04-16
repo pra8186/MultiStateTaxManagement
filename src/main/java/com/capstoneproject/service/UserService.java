@@ -3,10 +3,10 @@ package com.capstoneproject.service;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.UserRepository;
+import com.capstoneproject.util.SsnEncryptionUtil;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.util.Base64;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -23,10 +23,12 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final SsnEncryptionUtil ssnEncryptionUtil;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, SsnEncryptionUtil ssnEncryptionUtil) {
         this.userRepository = userRepository;
         this.passwordEncoder = new BCryptPasswordEncoder();
+        this.ssnEncryptionUtil = ssnEncryptionUtil;
     }
 
     @Transactional
@@ -55,7 +57,11 @@ public class UserService {
     }
 
     private String encryptSsn(String ssn) {
-        return Base64.getEncoder().encodeToString(ssn.getBytes());
+        return ssnEncryptionUtil.encrypt(ssn);
+    }
+
+    public String decryptSsn(String encryptedSsn) {
+        return ssnEncryptionUtil.decrypt(encryptedSsn);
     }
 
     private void validateFirstName(String firstName) {
