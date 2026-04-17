@@ -34,3 +34,6 @@ build/
 .gradle/
 gradle-app.setting
 !gradle-wrapper.jar
+
+# Extracted dependency sources (should never be committed)
+io/
