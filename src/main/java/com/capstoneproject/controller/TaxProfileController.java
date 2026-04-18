@@ -1,7 +1,7 @@
 package com.capstoneproject.controller;
 
 import com.capstoneproject.dto.CreateTaxProfileRequest;
-import com.capstoneproject.dto.ErrorResponse;
+import com.capstoneproject.dto.ApiErrorResponse;
 import com.capstoneproject.dto.TaxProfileResponse;
 import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
@@ -35,17 +35,17 @@ public class TaxProfileController {
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (ValidationException e) {
             LOGGER.log(Level.WARNING, "Validation error creating tax profile: {0}", e.getMessage());
-            ErrorResponse errorResponse = new ErrorResponse(
+            ApiErrorResponse errorResponse = new ApiErrorResponse(
                     HttpStatus.BAD_REQUEST.value(), "Validation Error", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
         } catch (DuplicateProfileException e) {
             LOGGER.log(Level.WARNING, "Duplicate profile error: {0}", e.getMessage());
-            ErrorResponse errorResponse = new ErrorResponse(
+            ApiErrorResponse errorResponse = new ApiErrorResponse(
                     HttpStatus.CONFLICT.value(), "Duplicate Profile", e.getMessage());
             return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, "Error creating tax profile", e);
-            ErrorResponse errorResponse = new ErrorResponse(
+            ApiErrorResponse errorResponse = new ApiErrorResponse(
                     HttpStatus.INTERNAL_SERVER_ERROR.value(), "Internal Server Error",
                     "An unexpected error occurred. Please try again later.");
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
