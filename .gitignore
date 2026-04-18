@@ -1,4 +1,3 @@
-
 # IDE — IntelliJ
 .idea/
 *.iml
@@ -36,12 +35,5 @@ build/
 gradle-app.setting
 !gradle-wrapper.jar
 
-# Maven
-target/
-
-# Spring Boot local-only files
-src/main/resources/application.properties
-build-springboot.gradle
-init-springboot.gradle
-
-
+# Extracted dependency sources (should never be committed)
+io/
