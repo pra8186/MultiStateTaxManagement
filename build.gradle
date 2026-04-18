@@ -60,15 +60,15 @@ tasks.named('bootRun') {
     standardInput = System.in
     mainClass='com.capstoneproject.CapstoneProjectApplication'
     systemProperty 'spring.profiles.active', 'console'
-//    args = ['--app.tax-overview-cli.enabled=true']
 }
-//tasks.register('integrationTest', Test) {
-//    useJUnitPlatform {
-//        includeTags 'integration'
-//    }
-//    classpath = sourceSets.test.runtimeClasspath
-//    testClassesDirs = sourceSets.test.output.classesDirs
-//    dependsOn classes, testClasses
-//    group = 'verification'
-//    description = 'Runs integration tests against PostgreSQL'
-//}
+tasks.register('integrationTest', Test) {
+    useJUnitPlatform {
+        includeTags 'integration'
+
+    }
+    classpath = sourceSets.test.runtimeClasspath
+    testClassesDirs = sourceSets.test.output.classesDirs
+    dependsOn classes, testClasses
+    group = 'verification'
+    description = 'Runs integration tests against PostgreSQL'
+}
