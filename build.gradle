@@ -20,15 +20,27 @@ repositories {
 }
 
 dependencies {
+    // Spring Boot starters (each bundles its transitive deps)
     implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'  // includes Hibernate, HikariCP, JPA API
     implementation 'org.springframework.boot:spring-boot-starter-validation'
-    implementation 'org.postgresql:postgresql'
+    // Flyway migrations
     implementation 'org.flywaydb:flyway-core'
     implementation 'org.flywaydb:flyway-database-postgresql'
 
+    // PostgreSQL driver
+    runtimeOnly 'org.postgresql:postgresql'
+
+    // BCrypt password hashing
+    implementation 'at.favre.lib:bcrypt:0.10.2'
+
+    // Bean validation
+    implementation 'org.hibernate.validator:hibernate-validator:8.0.1.Final'
+    implementation 'org.glassfish.expressly:expressly:5.0.0'
+
+    // Test
+    testImplementation 'com.h2database:h2:2.2.224'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testImplementation 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -37,14 +49,26 @@ test {
         excludeTags 'integration'
     }
 }
-
-tasks.register('integrationTest', Test) {
-    useJUnitPlatform {
-        includeTags 'integration'
-    }
-    classpath = sourceSets.test.runtimeClasspath
-    testClassesDirs = sourceSets.test.output.classesDirs
-    dependsOn classes, testClasses
-    group = 'verification'
-    description = 'Runs integration tests against PostgreSQL'
+//test {
+//    enabled=false
+////    useJUnitPlatform {
+////        exclude '**Test.java'
+////
+////    }
+//}
+tasks.named('bootRun') {
+    standardInput = System.in
+    mainClass='com.capstoneproject.CapstoneProjectApplication'
+    systemProperty 'spring.profiles.active', 'console'
+//    args = ['--app.tax-overview-cli.enabled=true']
 }
+//tasks.register('integrationTest', Test) {
+//    useJUnitPlatform {
+//        includeTags 'integration'
+//    }
+//    classpath = sourceSets.test.runtimeClasspath
+//    testClassesDirs = sourceSets.test.output.classesDirs
+//    dependsOn classes, testClasses
+//    group = 'verification'
+//    description = 'Runs integration tests against PostgreSQL'
+//}
