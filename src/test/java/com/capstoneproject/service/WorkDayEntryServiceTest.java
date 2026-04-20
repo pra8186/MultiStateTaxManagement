@@ -8,9 +8,9 @@ import com.capstoneproject.entity.TaxProfile;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
-import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
-import com.capstoneproject.repository.WorkDayEntryRepository;
+import com.capstoneproject.repository.WorkDayEntryRepositoryV1;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,10 +33,10 @@ class WorkDayEntryServiceTest {
     private WorkDayEntryService workDayEntryService;
 
     @Autowired
-    private WorkDayEntryRepository workDayEntryRepository;
+    private WorkDayEntryRepositoryV1 workDayEntryRepository;
 
     @Autowired
-    private TaxProfileRepository taxProfileRepository;
+    private TaxProfileRepositoryV1 taxProfileRepository;
 
     @Autowired
     private UserRepository userRepository;

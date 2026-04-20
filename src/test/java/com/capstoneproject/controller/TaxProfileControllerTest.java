@@ -2,7 +2,7 @@ package com.capstoneproject.controller;
 
 import com.capstoneproject.entity.State;
 import com.capstoneproject.repository.StateRepository;
-import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +33,7 @@ class TaxProfileControllerTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private TaxProfileRepository taxProfileRepository;
+    private TaxProfileRepositoryV1 taxProfileRepository;
 
     @Autowired
     private UserRepository userRepository;

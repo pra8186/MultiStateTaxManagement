@@ -6,7 +6,7 @@ import com.capstoneproject.entity.State;
 import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
-import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.util.SsnEncryptionUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +31,7 @@ class TaxProfileServiceTest {
     private TaxProfileService taxProfileService;
 
     @Autowired
-    private TaxProfileRepository taxProfileRepository;
+    private TaxProfileRepositoryV1 taxProfileRepository;
 
     @Autowired
     private UserRepository userRepository;

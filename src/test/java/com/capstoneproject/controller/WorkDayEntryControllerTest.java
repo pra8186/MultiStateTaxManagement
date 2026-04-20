@@ -5,9 +5,9 @@ import com.capstoneproject.entity.State;
 import com.capstoneproject.entity.TaxProfile;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.repository.StateRepository;
-import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
-import com.capstoneproject.repository.WorkDayEntryRepository;
+import com.capstoneproject.repository.WorkDayEntryRepositoryV1;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,10 +38,10 @@ class WorkDayEntryControllerTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private WorkDayEntryRepository workDayEntryRepository;
+    private WorkDayEntryRepositoryV1 workDayEntryRepository;
 
     @Autowired
-    private TaxProfileRepository taxProfileRepository;
+    private TaxProfileRepositoryV1 taxProfileRepository;
 
     @Autowired
     private UserRepository userRepository;

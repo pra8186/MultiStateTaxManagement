@@ -8,8 +8,8 @@ import com.capstoneproject.entity.WorkDayEntry;
 import com.capstoneproject.entity.WorkType;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
-import com.capstoneproject.repository.TaxProfileRepository;
-import com.capstoneproject.repository.WorkDayEntryRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
+import com.capstoneproject.repository.WorkDayEntryRepositoryV1;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -28,12 +28,12 @@ public class WorkDayEntryService {
     private static final int MAX_DISTINCT_STATES = 10;
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-    private final WorkDayEntryRepository workDayEntryRepository;
-    private final TaxProfileRepository taxProfileRepository;
+    private final WorkDayEntryRepositoryV1 workDayEntryRepository;
+    private final TaxProfileRepositoryV1 taxProfileRepository;
     private final StateRepository stateRepository;
 
-    public WorkDayEntryService(WorkDayEntryRepository workDayEntryRepository,
-                               TaxProfileRepository taxProfileRepository,
+    public WorkDayEntryService(WorkDayEntryRepositoryV1 workDayEntryRepository,
+                               TaxProfileRepositoryV1 taxProfileRepository,
                                StateRepository stateRepository) {
         this.workDayEntryRepository = workDayEntryRepository;
         this.taxProfileRepository = taxProfileRepository;

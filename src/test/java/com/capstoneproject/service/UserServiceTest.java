@@ -2,7 +2,7 @@ package com.capstoneproject.service;
 
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.ValidationException;
-import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.util.SsnEncryptionUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +30,7 @@ class UserServiceTest {
     private UserRepository userRepository;
 
     @Autowired
-    private TaxProfileRepository taxProfileRepository;
+    private TaxProfileRepositoryV1 taxProfileRepository;
 
     @Autowired
     private SsnEncryptionUtil ssnEncryptionUtil;

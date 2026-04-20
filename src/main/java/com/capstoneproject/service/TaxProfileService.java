@@ -9,7 +9,7 @@ import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
-import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Year;
@@ -27,11 +27,11 @@ public class TaxProfileService {
 
     private final UserService userService;
     private final StateRepository stateRepository;
-    private final TaxProfileRepository taxProfileRepository;
+    private final TaxProfileRepositoryV1 taxProfileRepository;
 
     public TaxProfileService(UserService userService,
                              StateRepository stateRepository,
-                             TaxProfileRepository taxProfileRepository) {
+                             TaxProfileRepositoryV1 taxProfileRepository) {
         this.userService = userService;
         this.stateRepository = stateRepository;
         this.taxProfileRepository = taxProfileRepository;
