@@ -7,6 +7,8 @@ import com.capstoneproject.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase.Replace;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.test.context.ActiveProfiles;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
+@AutoConfigureTestDatabase(replace = Replace.ANY)
 @ActiveProfiles("test")
 class TaxProfileRepositoryTest {
 
@@ -32,13 +35,17 @@ class TaxProfileRepositoryTest {
 
     @BeforeEach
     void setUpData() {
-        State state = new State("VA", "Virginia");
-        entityManager.persist(state);
+        State vaState = new State("VA", "Virginia");
+        State caState = new State("CA", "California");
+        State nyState = new State("NY", "New York");
+        entityManager.persist(vaState);
+        entityManager.persist(caState);
+        entityManager.persist(nyState);
 
-        User user = new User("test@example.com", "hashedpw", "John", "Doe", "enc-ssn-001");
-        entityManager.persist(user);
+        User savedUser = new User("test@example.com", "hashedpw", "John", "Doe", "enc-ssn-001");
+        entityManager.persist(savedUser);
 
-        testProfile = new TaxProfile(user, state, 2025, FilingStatus.SINGLE);
+        testProfile = new TaxProfile(savedUser, vaState, 2025, FilingStatus.SINGLE);
         entityManager.persistAndFlush(testProfile);
         entityManager.clear();
     }

@@ -1,0 +1,113 @@
+package com.capstoneproject.service;
+
+import com.capstoneproject.entity.User;
+import com.capstoneproject.exception.ValidationException;
+import com.capstoneproject.repository.UserRepository;
+import com.capstoneproject.util.SsnEncryptionUtil;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
+
+@Service
+public class UserService {
+
+    private static final Logger LOGGER = Logger.getLogger(UserService.class.getName());
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile(
+            "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern SSN_PATTERN = Pattern.compile("^\\d{9}$");
+    private static final int MIN_PASSWORD_LENGTH = 8;
+
+    private final UserRepository userRepository;
+    private final BCryptPasswordEncoder passwordEncoder;
+    private final SsnEncryptionUtil ssnEncryptionUtil;
+
+    public UserService(UserRepository userRepository, SsnEncryptionUtil ssnEncryptionUtil) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = new BCryptPasswordEncoder();
+        this.ssnEncryptionUtil = ssnEncryptionUtil;
+    }
+
+    @Transactional
+    public User findOrCreateUser(String email, String firstName, String lastName,
+                                 String password, String ssn) {
+        return userRepository.findByEmail(email)
+                .orElseGet(() -> createUser(email, firstName, lastName, password, ssn));
+    }
+
+    private User createUser(String email, String firstName, String lastName,
+                            String password, String ssn) {
+        validateFirstName(firstName);
+        validateLastName(lastName);
+        validateEmail(email);
+        validateEmailUnique(email);
+        validatePassword(password);
+        validateSsn(ssn);
+
+        String passwordHash = passwordEncoder.encode(password);
+        String ssnEncrypted = encryptSsn(ssn);
+
+        User user = new User(email, passwordHash, firstName, lastName, ssnEncrypted);
+        user = userRepository.save(user);
+        LOGGER.log(Level.INFO, "New user created with ID: {0}", user.getUserId());
+        return user;
+    }
+
+    private String encryptSsn(String ssn) {
+        return ssnEncryptionUtil.encrypt(ssn);
+    }
+
+    public String decryptSsn(String encryptedSsn) {
+        return ssnEncryptionUtil.decrypt(encryptedSsn);
+    }
+
+    private void validateFirstName(String firstName) {
+        if (firstName == null || firstName.trim().isEmpty()) {
+            throw new ValidationException("First name is required and cannot be empty.");
+        }
+    }
+
+    private void validateLastName(String lastName) {
+        if (lastName == null || lastName.trim().isEmpty()) {
+            throw new ValidationException("Last name is required and cannot be empty.");
+        }
+    }
+
+    private void validateEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            throw new ValidationException("Email is required and cannot be empty.");
+        }
+        if (!EMAIL_PATTERN.matcher(email).matches()) {
+            throw new ValidationException("Invalid email format: " + email);
+        }
+    }
+
+    private void validateEmailUnique(String email) {
+        if (userRepository.existsByEmail(email)) {
+            throw new ValidationException("Email already exists: " + email);
+        }
+    }
+
+    private void validatePassword(String password) {
+        if (password == null || password.trim().isEmpty()) {
+            throw new ValidationException("Password is required and cannot be empty.");
+        }
+        if (password.length() < MIN_PASSWORD_LENGTH) {
+            throw new ValidationException(
+                    "Password must be at least " + MIN_PASSWORD_LENGTH + " characters long.");
+        }
+    }
+
+    private void validateSsn(String ssn) {
+        if (ssn == null || ssn.trim().isEmpty()) {
+            throw new ValidationException("SSN is required and cannot be empty.");
+        }
+        if (!SSN_PATTERN.matcher(ssn).matches()) {
+            throw new ValidationException(
+                    "SSN must be exactly 9 digits with no letters or special characters.");
+        }
+    }
+}
