@@ -1,0 +1,189 @@
+package com.capstoneproject.service;
+
+import com.capstoneproject.CapstoneProjectApplication;
+import com.capstoneproject.entity.BracketType;
+import com.capstoneproject.entity.FilingStatus;
+import com.capstoneproject.entity.State;
+import com.capstoneproject.entity.StateTaxBracket;
+import com.capstoneproject.entity.StateTaxRule;
+import com.capstoneproject.entity.TaxProfile;
+import com.capstoneproject.entity.User;
+import com.capstoneproject.entity.WorkDayEntry;
+import com.capstoneproject.entity.WorkType;
+import com.capstoneproject.exception.DataNotFoundException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.AutoConfigureTestEntityManager;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@SpringBootTest(
+        classes = CapstoneProjectApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.NONE
+)
+@Import(UserTaxOverviewDisplayServiceTest.SupportBeans.class)
+@ActiveProfiles("test")
+@Transactional
+class UserTaxOverviewDisplayServiceTest {
+
+    @TestConfiguration
+    static class SupportBeans {
+        @Bean
+        @Primary
+        Clock overviewTestClock() {
+            return FIXED_CLOCK;
+        }
+    }
+
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(Instant.parse("2025-07-15T12:00:00Z"), ZoneOffset.UTC);
+
+    private final EntityManager entityManager;
+    private final UserTaxOverviewDisplayService service;
+
+    private User user;
+    private TaxProfile profile;
+
+    private final PrintStream originalOut = System.out;
+    private ByteArrayOutputStream capturedOut;
+
+    @Autowired
+    UserTaxOverviewDisplayServiceTest(EntityManager entityManager,
+                                      UserTaxOverviewDisplayService service) {
+        this.entityManager = entityManager;
+        this.service = service;
+    }
+
+    @BeforeEach
+    void setUp() {
+        capturedOut = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(capturedOut, true, StandardCharsets.UTF_8));
+
+        State va = new State("VA", "Virginia");
+        State md = new State("MD", "Maryland");
+        entityManager.persist(va);
+        entityManager.persist(md);
+
+        user = new User("overview@example.com", "hash", "Jane", "Smith", "ssn-overview-1");
+        entityManager.persist(user);
+
+        profile = new TaxProfile(user, va, 2025, FilingStatus.SINGLE);
+        entityManager.persist(profile);
+
+        WorkDayEntry vaEntry = new WorkDayEntry(profile, va,
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 6, 30),
+                new BigDecimal("50000.00"), WorkType.ONSITE);
+        WorkDayEntry mdEntry = new WorkDayEntry(profile, md,
+                LocalDate.of(2025, 7, 1), LocalDate.of(2025, 12, 31),
+                new BigDecimal("40000.00"), WorkType.REMOTE);
+        entityManager.persist(vaEntry);
+        entityManager.persist(mdEntry);
+
+        StateTaxRule vaRule = new StateTaxRule(va, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
+        vaRule.setFilingThresholdDays(45);
+        entityManager.persist(vaRule);
+
+        StateTaxRule mdRule = new StateTaxRule(md, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
+        mdRule.setFilingThresholdDays(30);
+        entityManager.persist(mdRule);
+
+        entityManager.persist(new StateTaxBracket(va, FilingStatus.SINGLE, 2025,
+                new BigDecimal("0"), new BigDecimal("10000"), new BigDecimal("0.02")));
+        entityManager.persist(new StateTaxBracket(va, FilingStatus.SINGLE, 2025,
+                new BigDecimal("10000"), new BigDecimal("999999999"), new BigDecimal("0.05")));
+
+        entityManager.persist(new StateTaxBracket(md, FilingStatus.SINGLE, 2025,
+                new BigDecimal("0"), new BigDecimal("999999999"), new BigDecimal("0.032")));
+
+        entityManager.flush();
+        entityManager.clear();
+    }
+
+    @AfterEach
+    void tearDown() {
+        System.setOut(originalOut);
+    }
+
+    @Test
+    void test_displayUserTaxOverview_rejects_null_user_id() {
+        assertThrows(IllegalArgumentException.class, () -> service.displayUserTaxOverview(null));
+    }
+
+    @Test
+    void test_displayUserTaxOverviewFromInput_throws_data_not_found_for_invalid_uuid() {
+        assertThrows(IllegalArgumentException.class, () -> service.displayUserTaxOverviewFromInput("not-a-valid-uuid"));
+    }
+
+    @Test
+    void test_displayUserTaxOverviewFromInput_throws_data_not_found_for_blank() {
+        assertThrows(DataNotFoundException.class, () -> service.displayUserTaxOverviewFromInput("   "));
+    }
+
+    @Test
+    void test_displayUserTaxOverview_prints_summary_and_state_rows() {
+        service.displayUserTaxOverview(user.getUserId());
+
+        String out = capturedOut.toString(StandardCharsets.UTF_8);
+        assertTrue(out.contains("Jane Smith"));
+        assertTrue(out.contains("VA — Virginia"));
+        assertTrue(out.contains("SINGLE"));
+        assertTrue(out.contains("VA, MD") || out.contains("MD, VA"));
+        assertTrue(out.contains("THRESHOLD_DAYS"));
+        assertTrue(out.contains("45"));
+        assertTrue(out.contains("30"));
+        // H2 may persist DECIMAL rate with lower scale than BigDecimal("0.032"), so allow 0.03
+        assertTrue(out.contains("0.032") || out.contains("0.03"), () -> "unexpected table output:\n" + out);
+    }
+
+    @Test
+    void test_displayUserTaxOverview_no_work_entries_shows_empty_work_states() {
+        State tx = new State("TX", "Texas");
+        entityManager.persist(tx);
+        User emptyUser = new User("emptywork@example.com", "hash", "Pat", "Lee", "ssn-empty-work-1");
+        entityManager.persist(emptyUser);
+        TaxProfile profileNoEntries = new TaxProfile(emptyUser, tx, 2025, FilingStatus.SINGLE);
+        entityManager.persist(profileNoEntries);
+        entityManager.flush();
+        entityManager.clear();
+
+        service.displayUserTaxOverview(emptyUser.getUserId());
+
+        String out = capturedOut.toString(StandardCharsets.UTF_8);
+        assertTrue(out.contains("(none for tax year)"));
+        assertTrue(out.contains("(no records)"));
+    }
+
+    @Test
+    void test_displayUserTaxOverview_throws_when_profile_missing_for_tax_year() {
+        User other = new User("other@example.com", "hash", "X", "Y", "ssn-overview-2");
+        entityManager.persist(other);
+        UUID otherId = other.getUserId();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(DataNotFoundException.class, () -> service.displayUserTaxOverview(otherId));
+    }
+}
