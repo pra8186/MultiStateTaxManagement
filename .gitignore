@@ -1,20 +1,10 @@
-# IDE — IntelliJ
-.idea/
-*.iml
-out/
-
-# IDE — Eclipse
-.classpath
-.project
-.settings/
-
-# IDE — VS Code
-.vscode/
-
-# OS
-.DS_Store
-Thumbs.db
-
+application.properties
+.gitignore
+.idea
+.gradle
+build
+seed.sql
+app_prop.txt
 # Environment
 .env
 
