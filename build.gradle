@@ -33,6 +33,10 @@ dependencies {
 
     // BCrypt password hashing
     implementation 'at.favre.lib:bcrypt:0.10.2'
+    implementation 'org.springframework.security:spring-security-crypto'
+
+    // Loads .env into Spring property sources
+    implementation 'me.paulschwarz:spring-dotenv:4.0.0'
 
     // Bean validation
     implementation 'org.hibernate.validator:hibernate-validator:8.0.1.Final'
