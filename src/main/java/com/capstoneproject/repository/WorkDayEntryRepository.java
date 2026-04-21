@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.UUID;
 
 public interface WorkDayEntryRepository extends JpaRepository<WorkDayEntry, UUID> {
-
     @Query("SELECT w FROM WorkDayEntry w "
          + "JOIN FETCH w.state "
          + "WHERE w.taxProfile.profileId = :profileId")

@@ -1,6 +1,7 @@
 package com.capstoneproject.service;
 
 import com.capstoneproject.dto.StateTaxRateThresholdRow;
+import com.capstoneproject.dto.UserTaxOverviewResponse;
 import com.capstoneproject.dto.UserTaxOverviewSummaryRow;
 import com.capstoneproject.entity.FilingStatus;
 import com.capstoneproject.entity.StateTaxBracket;
@@ -15,6 +16,8 @@ import jakarta.persistence.PersistenceException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -80,31 +83,39 @@ public class UserTaxOverviewDisplayService {
     }
 
     /**
-     * Parses {@code rawUserId} as a UUID and delegates to {@link #displayUserTaxOverview(UUID)}.
-     * Blank or malformed values result in {@link DataNotFoundException} (not {@link IllegalArgumentException}).
+     * Parses {@code rawUserId} as a UUID, loads the overview, and prints tables to standard output.
+     * Blank values throw {@link IllegalArgumentException}; malformed UUIDs throw {@link IllegalArgumentException}.
      */
     @Transactional(readOnly = true)
     public void displayUserTaxOverviewFromInput(String rawUserId) {
         if (rawUserId == null || rawUserId.isBlank()) {
-            throw new DataNotFoundException("User id is required");
+            throw new IllegalArgumentException("User id is required");
         }
         String trimmed = rawUserId.trim();
+        final UUID userId;
         try {
-            displayUserTaxOverview(UUID.fromString(trimmed));
+            userId = UUID.fromString(trimmed);
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Invalid user id; expected a UUID: " + trimmed, ex);
         }
+        UserTaxOverviewResponse overview = loadUserTaxOverview(userId);
+        printUserTaxOverview(overview);
     }
 
     /**
      * Resolves the tax year from the current date ({@link #clock}), loads the user's profile
-     * for that year, loads all work day entries for that profile, and prints summary and
-     * per-state thresholds/rates using {@link Tableformatter}.
+     * for that year, loads work entries and state rules/brackets, and returns the overview as JSON-ready DTOs.
      *
      * @param userId user identifier
+     * @return HTTP 200 with body on success; client errors propagate as {@link IllegalArgumentException}
+     *         or {@link DataNotFoundException} for the REST layer to map to 4xx responses
      */
     @Transactional(readOnly = true)
-    public void displayUserTaxOverview(UUID userId) {
+    public ResponseEntity<UserTaxOverviewResponse> displayUserTaxOverview(UUID userId) {
+        return ResponseEntity.ok(loadUserTaxOverview(userId));
+    }
+
+    private UserTaxOverviewResponse loadUserTaxOverview(UUID userId) {
         if (userId == null) {
             throw new IllegalArgumentException("userId must not be null");
         }
@@ -120,12 +131,29 @@ public class UserTaxOverviewDisplayService {
             Map<String, StateTaxRule> rulesByState = loadRulesByState(workStateCodes, taxYear);
             List<StateTaxBracket> brackets = loadBrackets(workStateCodes, taxYear, filingStatus);
 
-            printSummary(profile, workStateCodes, taxYear);
-            printStateRatesAndThresholds(workStateCodes, rulesByState, brackets);
+            UserTaxOverviewSummaryRow summary = buildSummaryRow(profile, workStateCodes, taxYear);
+            List<StateTaxRateThresholdRow> detailRows = buildStateTaxRateThresholdRows(
+                    workStateCodes, rulesByState, brackets);
+            return new UserTaxOverviewResponse(summary, detailRows);
         } catch (PersistenceException ex) {
             logger.error("Database error while loading tax overview for user {}", userId, ex);
             throw ex;
         }
+    }
+
+    private void printUserTaxOverview(UserTaxOverviewResponse overview) {
+        printSummaryRow(overview.summary());
+        Tableformatter.print(overview.perStateRatesAndThresholds(), detailColumns());
+    }
+
+    private void printSummaryRow(UserTaxOverviewSummaryRow row) {
+        List<Tableformatter.Column<UserTaxOverviewSummaryRow>> cols = List.of(
+                new Tableformatter.Column<>("NAME", 24, UserTaxOverviewSummaryRow::fullName),
+                new Tableformatter.Column<>("PRIMARY_STATE", 28, UserTaxOverviewSummaryRow::primaryState),
+                new Tableformatter.Column<>("FILING_STATUS", 16, UserTaxOverviewSummaryRow::filingStatus),
+                new Tableformatter.Column<>("WORK_STATES", 36, UserTaxOverviewSummaryRow::workStates),
+                new Tableformatter.Column<>("TAX_YEAR", 10, r -> Integer.toString(r.taxYear())));
+        Tableformatter.print(List.of(row), cols);
     }
 
     private TaxProfile loadTaxProfile(UUID userId, int taxYear) {
@@ -232,7 +260,7 @@ public class UserTaxOverviewDisplayService {
         return brackets;
     }
 
-    private void printSummary(TaxProfile profile, Set<String> workStateCodes, int taxYear) {
+    private UserTaxOverviewSummaryRow buildSummaryRow(TaxProfile profile, Set<String> workStateCodes, int taxYear) {
         if (profile == null) {
             throw new IllegalArgumentException("profile must not be null");
         }
@@ -251,29 +279,21 @@ public class UserTaxOverviewDisplayService {
         String workStatesLabel = states.isEmpty()
                 ? "(none for tax year)"
                 : states.stream().collect(Collectors.joining(", "));
-        UserTaxOverviewSummaryRow row = new UserTaxOverviewSummaryRow(
+        return new UserTaxOverviewSummaryRow(
                 fullName,
                 primary,
                 profile.getFilingStatus().name(),
                 workStatesLabel,
                 taxYear);
-        List<Tableformatter.Column<UserTaxOverviewSummaryRow>> cols = List.of(
-                new Tableformatter.Column<>("NAME", 24, UserTaxOverviewSummaryRow::fullName),
-                new Tableformatter.Column<>("PRIMARY_STATE", 28, UserTaxOverviewSummaryRow::primaryState),
-                new Tableformatter.Column<>("FILING_STATUS", 16, UserTaxOverviewSummaryRow::filingStatus),
-                new Tableformatter.Column<>("WORK_STATES", 36, UserTaxOverviewSummaryRow::workStates),
-                new Tableformatter.Column<>("TAX_YEAR", 10, r -> Integer.toString(r.taxYear())));
-        Tableformatter.print(List.of(row), cols);
     }
 
-    private void printStateRatesAndThresholds(
+    private List<StateTaxRateThresholdRow> buildStateTaxRateThresholdRows(
             Set<String> workStateCodes,
             Map<String, StateTaxRule> rulesByState,
             List<StateTaxBracket> brackets) {
         Set<String> codes = workStateCodes != null ? workStateCodes : Set.of();
         if (codes.isEmpty()) {
-            Tableformatter.print(List.<StateTaxRateThresholdRow>of(), detailColumns());
-            return;
+            return List.of();
         }
         Map<String, StateTaxRule> rules = rulesByState != null ? rulesByState : Map.of();
         List<StateTaxBracket> bracketList = brackets != null ? brackets : List.of();
@@ -316,7 +336,7 @@ public class UserTaxOverviewDisplayService {
                         b.getRate()));
             }
         }
-        Tableformatter.print(rows, detailColumns());
+        return rows;
     }
 
     private static List<Tableformatter.Column<StateTaxRateThresholdRow>> detailColumns() {

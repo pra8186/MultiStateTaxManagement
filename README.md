@@ -37,3 +37,11 @@ pytest tests/test_seed_data.py -v
 
 **Test Coverage:** `24 tests passing ✅`
 Classes: TestInit, TestGenerateUser, TestGenerateWorkEntries, TestConnection, TestLogSummary
+
+./gradlew test          # run unit tests (no PostgreSQL needed)
+```
+
+## Test Coverage
+
+Code coverage is greater than **80%**, enforced via JaCoCo.
+

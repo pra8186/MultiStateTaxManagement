@@ -33,6 +33,10 @@ dependencies {
 
     // BCrypt password hashing
     implementation 'at.favre.lib:bcrypt:0.10.2'
+    implementation 'org.springframework.security:spring-security-crypto'
+
+    // Loads .env into Spring property sources
+    implementation 'me.paulschwarz:spring-dotenv:4.0.0'
 
     // Bean validation
     implementation 'org.hibernate.validator:hibernate-validator:8.0.1.Final'
@@ -59,8 +63,14 @@ test {
 tasks.named('bootRun') {
     standardInput = System.in
     mainClass='com.capstoneproject.CapstoneProjectApplication'
-    systemProperty 'spring.profiles.active', 'console'
+//    systemProperty 'spring.profiles.active', 'console'
 }
+//tasks.register('runDemo', JavaExec) {
+//    group = 'application'
+//    description = 'Runs the blocking vs reactive demo'
+//    classpath = sourceSets.main.runtimeClasspath
+//    mainClass = 'com.capstoneproject.CapstoneProjectApplication'
+//}
 tasks.register('integrationTest', Test) {
     useJUnitPlatform {
         includeTags 'integration'
