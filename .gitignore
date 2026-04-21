@@ -1,12 +1,24 @@
-application.properties
-.gitignore
-.idea
-.gradle
-build
-seed.sql
-app_prop.txt
+# IDE - IntelliJ
+.idea/
+*.iml
+out/
+
+# IDE - Eclipse
+.classpath
+.project
+.settings/
+
+# IDE - VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
 # Environment
 .env
+application.properties
+app_prop.txt
 
 # Compiled classes
 *.class
@@ -24,6 +36,20 @@ build/
 .gradle/
 gradle-app.setting
 !gradle-wrapper.jar
+seed.sql
 
-# Extracted dependency sources (should never be committed)
+# Extracted dependency sources
 io/
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Python generated outputs
+python/analytics/*.png
+python/**/__pycache__/
+python/**/*.pyc
+python/.pytest_cache/
