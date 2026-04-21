@@ -17,6 +17,8 @@ Thumbs.db
 
 # Environment
 .env
+application.properties
+app_prop.txt
 
 # Compiled classes
 *.class
@@ -34,6 +36,10 @@ build/
 .gradle/
 gradle-app.setting
 !gradle-wrapper.jar
+seed.sql
+
+# Extracted dependency sources
+io/
 
 # Python
 venv/
@@ -42,3 +48,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Python generated outputs
+python/analytics/*.png
+python/**/__pycache__/
+python/**/*.pyc
+python/.pytest_cache/
