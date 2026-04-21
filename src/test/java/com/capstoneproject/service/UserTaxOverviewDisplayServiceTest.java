@@ -1,6 +1,7 @@
 package com.capstoneproject.service;
 
 import com.capstoneproject.CapstoneProjectApplication;
+import com.capstoneproject.dto.UserTaxOverviewResponse;
 import com.capstoneproject.entity.BracketType;
 import com.capstoneproject.entity.FilingStatus;
 import com.capstoneproject.entity.State;
@@ -25,6 +26,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
@@ -37,6 +39,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -133,18 +137,34 @@ class UserTaxOverviewDisplayServiceTest {
     }
 
     @Test
-    void test_displayUserTaxOverviewFromInput_throws_data_not_found_for_invalid_uuid() {
+    void test_displayUserTaxOverviewFromInput_throws_illegal_argument_for_invalid_uuid() {
         assertThrows(IllegalArgumentException.class, () -> service.displayUserTaxOverviewFromInput("not-a-valid-uuid"));
     }
 
     @Test
-    void test_displayUserTaxOverviewFromInput_throws_data_not_found_for_blank() {
-        assertThrows(DataNotFoundException.class, () -> service.displayUserTaxOverviewFromInput("   "));
+    void test_displayUserTaxOverviewFromInput_throws_illegal_argument_for_blank() {
+        assertThrows(IllegalArgumentException.class, () -> service.displayUserTaxOverviewFromInput("   "));
     }
 
     @Test
-    void test_displayUserTaxOverview_prints_summary_and_state_rows() {
-        service.displayUserTaxOverview(user.getUserId());
+    void test_displayUserTaxOverview_returns_summary_and_state_rows_in_body() {
+        ResponseEntity<UserTaxOverviewResponse> response = service.displayUserTaxOverview(user.getUserId());
+
+        assertEquals(200, response.getStatusCode().value());
+        UserTaxOverviewResponse body = response.getBody();
+        assertNotNull(body);
+        assertEquals("Jane Smith", body.summary().fullName());
+        assertEquals("VA — Virginia", body.summary().primaryState());
+        assertEquals("SINGLE", body.summary().filingStatus());
+        assertTrue(body.summary().workStates().contains("VA") && body.summary().workStates().contains("MD"));
+        assertEquals(2025, body.summary().taxYear());
+        assertTrue(body.perStateRatesAndThresholds().stream().anyMatch(r -> "45".equals(r.filingThresholdDays())));
+        assertTrue(body.perStateRatesAndThresholds().stream().anyMatch(r -> "30".equals(r.filingThresholdDays())));
+    }
+
+    @Test
+    void test_displayUserTaxOverviewFromInput_prints_summary_and_state_rows() {
+        service.displayUserTaxOverviewFromInput(user.getUserId().toString());
 
         String out = capturedOut.toString(StandardCharsets.UTF_8);
         assertTrue(out.contains("Jane Smith"));
@@ -169,8 +189,13 @@ class UserTaxOverviewDisplayServiceTest {
         entityManager.flush();
         entityManager.clear();
 
-        service.displayUserTaxOverview(emptyUser.getUserId());
+        ResponseEntity<UserTaxOverviewResponse> response = service.displayUserTaxOverview(emptyUser.getUserId());
+        assertEquals(200, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals("(none for tax year)", response.getBody().summary().workStates());
+        assertTrue(response.getBody().perStateRatesAndThresholds().isEmpty());
 
+        service.displayUserTaxOverviewFromInput(emptyUser.getUserId().toString());
         String out = capturedOut.toString(StandardCharsets.UTF_8);
         assertTrue(out.contains("(none for tax year)"));
         assertTrue(out.contains("(no records)"));
