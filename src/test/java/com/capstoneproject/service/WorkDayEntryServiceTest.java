@@ -1,6 +1,7 @@
 package com.capstoneproject.service;
 
 import com.capstoneproject.dto.CreateWorkDayEntryRequest;
+import com.capstoneproject.dto.ValidationResponse;
 import com.capstoneproject.dto.WorkDayEntryResponse;
 import com.capstoneproject.entity.FilingStatus;
 import com.capstoneproject.entity.State;
@@ -256,15 +257,23 @@ class WorkDayEntryServiceTest {
                 "California", "New York", "Texas", "Florida", "New Jersey",
                 "Massachusetts", "Connecticut", "Illinois", "Ohio", "Pennsylvania"
         };
-        for (String stateName : stateNames) {
+        String[] startDates = {
+                "2024-01-01", "2024-02-01", "2024-03-01", "2024-04-01", "2024-05-01",
+                "2024-06-01", "2024-07-01", "2024-08-01", "2024-09-01", "2024-10-01"
+        };
+        String[] endDates = {
+                "2024-01-15", "2024-02-15", "2024-03-15", "2024-04-15", "2024-05-15",
+                "2024-06-15", "2024-07-15", "2024-08-15", "2024-09-15", "2024-10-15"
+        };
+        for (int i = 0; i < stateNames.length; i++) {
             CreateWorkDayEntryRequest req = buildRequest(
-                    testProfileId, stateName, "2024-01-01", "2024-01-31",
+                    testProfileId, stateNames[i], startDates[i], endDates[i],
                     new BigDecimal("1000.00"), "REMOTE");
             workDayEntryService.createWorkDayEntry(req);
         }
 
         CreateWorkDayEntryRequest eleventhRequest = buildRequest(
-                testProfileId, "Georgia", "2024-02-01", "2024-02-28",
+                testProfileId, "Georgia", "2024-11-01", "2024-11-28",
                 new BigDecimal("1000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -274,20 +283,95 @@ class WorkDayEntryServiceTest {
     }
 
     @Test
-    void shouldRejectDuplicateStateRegistrationForSameProfile() {
+    void shouldAllowSameStateWithNonOverlappingDates() {
+        CreateWorkDayEntryRequest first = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-02-29",
+                new BigDecimal("20000.00"), "REMOTE");
+        workDayEntryService.createWorkDayEntry(first);
+
+        CreateWorkDayEntryRequest second = buildRequest(
+                testProfileId, "California", "2024-07-01", "2024-12-31",
+                new BigDecimal("45000.00"), "ONSITE");
+
+        WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(second);
+
+        assertEquals("Work day entry registered successfully!", response.getMessage());
+        assertEquals(2, workDayEntryRepository.findByTaxProfile(
+                taxProfileRepository.findById(testProfileId).orElseThrow()).size());
+    }
+
+    @Test
+    void shouldRejectSameStateWithOverlappingDates() {
         CreateWorkDayEntryRequest first = buildRequest(
                 testProfileId, "California", "2024-01-01", "2024-03-31",
                 new BigDecimal("30000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(first);
 
-        CreateWorkDayEntryRequest duplicate = buildRequest(
-                testProfileId, "California", "2024-04-01", "2024-06-30",
+        CreateWorkDayEntryRequest overlapping = buildRequest(
+                testProfileId, "California", "2024-02-01", "2024-04-30",
                 new BigDecimal("25000.00"), "ONSITE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.createWorkDayEntry(overlapping));
+
+        assertTrue(exception.getMessage().contains("overlaps with an existing entry"));
+        assertTrue(exception.getMessage().contains("2024-01-01"));
+        assertTrue(exception.getMessage().contains("2024-03-31"));
+    }
+
+    @Test
+    void shouldRejectDifferentStateWithOverlappingDatesForSameProfile() {
+        CreateWorkDayEntryRequest first = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-03-31",
+                new BigDecimal("30000.00"), "REMOTE");
+        workDayEntryService.createWorkDayEntry(first);
+
+        CreateWorkDayEntryRequest overlapping = buildRequest(
+                testProfileId, "New York", "2024-02-01", "2024-04-30",
+                new BigDecimal("25000.00"), "ONSITE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.createWorkDayEntry(overlapping));
+
+        assertTrue(exception.getMessage().contains("overlaps with an existing entry"));
+        assertTrue(exception.getMessage().contains("2024-01-01"));
+        assertTrue(exception.getMessage().contains("2024-03-31"));
+    }
+
+    @Test
+    void shouldAllowSameDatesForDifferentProfiles() {
+        CreateWorkDayEntryRequest first = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-06-30",
+                new BigDecimal("50000.00"), "REMOTE");
+        workDayEntryService.createWorkDayEntry(first);
+
+        UUID secondProfileId = createAdditionalProfile("second@example.com");
+        CreateWorkDayEntryRequest second = buildRequest(
+                secondProfileId, "California", "2024-01-01", "2024-06-30",
+                new BigDecimal("60000.00"), "ONSITE");
+
+        WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(second);
+
+        assertEquals("Work day entry registered successfully!", response.getMessage());
+    }
+
+    @Test
+    void shouldRejectExactSameDateRangeForSameProfile() {
+        CreateWorkDayEntryRequest first = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-06-30",
+                new BigDecimal("50000.00"), "REMOTE");
+        workDayEntryService.createWorkDayEntry(first);
+
+        CreateWorkDayEntryRequest duplicate = buildRequest(
+                testProfileId, "New York", "2024-01-01", "2024-06-30",
+                new BigDecimal("55000.00"), "ONSITE");
 
         ValidationException exception = assertThrows(ValidationException.class,
                 () -> workDayEntryService.createWorkDayEntry(duplicate));
 
-        assertTrue(exception.getMessage().contains("State already registered for this profile"));
+        assertTrue(exception.getMessage().contains("overlaps with an existing entry"));
+        assertTrue(exception.getMessage().contains("2024-01-01"));
+        assertTrue(exception.getMessage().contains("2024-06-30"));
     }
 
     @Test
@@ -398,6 +482,129 @@ class WorkDayEntryServiceTest {
         assertTrue(exception.getMessage().contains("Invalid work type"));
     }
 
+    // ========== VALIDATE-ONLY TEST CASES ==========
+
+    @Test
+    void validateShouldReturnValidTrueForValidEntry() {
+        CreateWorkDayEntryRequest request = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-06-30",
+                new BigDecimal("50000.00"), "REMOTE");
+
+        ValidationResponse response = workDayEntryService.validateWorkDayEntry(request);
+
+        assertTrue(response.isValid());
+        assertEquals("Validation successful. Work day entry is ready to be created.",
+                response.getMessage());
+    }
+
+    @Test
+    void validateShouldNotPersistEntry() {
+        CreateWorkDayEntryRequest request = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-06-30",
+                new BigDecimal("50000.00"), "REMOTE");
+
+        workDayEntryService.validateWorkDayEntry(request);
+
+        assertEquals(0, workDayEntryRepository.findByTaxProfile(
+                taxProfileRepository.findById(testProfileId).orElseThrow()).size());
+    }
+
+    @Test
+    void validateShouldRejectOverlappingDateRange() {
+        CreateWorkDayEntryRequest seed = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-03-31",
+                new BigDecimal("30000.00"), "REMOTE");
+        workDayEntryService.createWorkDayEntry(seed);
+
+        CreateWorkDayEntryRequest overlapping = buildRequest(
+                testProfileId, "New York", "2024-02-15", "2024-04-15",
+                new BigDecimal("25000.00"), "ONSITE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.validateWorkDayEntry(overlapping));
+
+        assertTrue(exception.getMessage().contains("overlaps with an existing entry"));
+        assertTrue(exception.getMessage().contains("2024-01-01"));
+        assertTrue(exception.getMessage().contains("2024-03-31"));
+    }
+
+    @Test
+    void validateShouldRejectInvalidState() {
+        CreateWorkDayEntryRequest request = buildRequest(
+                testProfileId, "Narnia", "2024-01-01", "2024-06-30",
+                new BigDecimal("50000.00"), "REMOTE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.validateWorkDayEntry(request));
+
+        assertTrue(exception.getMessage().contains("Invalid state"));
+    }
+
+    @Test
+    void validateShouldRejectEndDateBeforeStartDate() {
+        CreateWorkDayEntryRequest request = buildRequest(
+                testProfileId, "California", "2024-06-30", "2024-01-01",
+                new BigDecimal("50000.00"), "REMOTE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.validateWorkDayEntry(request));
+
+        assertTrue(exception.getMessage().contains("End date must be on or after start date"));
+    }
+
+    @Test
+    void validateShouldRejectInvalidStartDateFormat() {
+        CreateWorkDayEntryRequest request = buildRequest(
+                testProfileId, "California", "01-15-2024", "2024-06-30",
+                new BigDecimal("50000.00"), "REMOTE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.validateWorkDayEntry(request));
+
+        assertTrue(exception.getMessage().contains("Start date must be in YYYY-MM-DD format"));
+    }
+
+    @Test
+    void validateShouldRejectNegativeIncome() {
+        CreateWorkDayEntryRequest request = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-06-30",
+                new BigDecimal("-1.00"), "REMOTE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.validateWorkDayEntry(request));
+
+        assertTrue(exception.getMessage().contains("Income must be greater than or equal to 0"));
+    }
+
+    @Test
+    void validateShouldRejectInvalidWorkType() {
+        CreateWorkDayEntryRequest request = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-06-30",
+                new BigDecimal("50000.00"), "INVALID");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.validateWorkDayEntry(request));
+
+        assertTrue(exception.getMessage().contains("Invalid work type"));
+    }
+
+    @Test
+    void createShouldStillRejectOverlappingDateRange() {
+        CreateWorkDayEntryRequest seed = buildRequest(
+                testProfileId, "California", "2024-01-01", "2024-03-31",
+                new BigDecimal("30000.00"), "REMOTE");
+        workDayEntryService.createWorkDayEntry(seed);
+
+        CreateWorkDayEntryRequest overlapping = buildRequest(
+                testProfileId, "New York", "2024-02-15", "2024-04-15",
+                new BigDecimal("25000.00"), "ONSITE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.createWorkDayEntry(overlapping));
+
+        assertTrue(exception.getMessage().contains("overlaps with an existing entry"));
+    }
+
     // ========== HELPER METHODS ==========
 
     private CreateWorkDayEntryRequest buildRequest(UUID profileId, String homeState,
@@ -422,6 +629,17 @@ class WorkDayEntryServiceTest {
         taxProfile = taxProfileRepository.save(taxProfile);
 
         testProfileId = taxProfile.getProfileId();
+    }
+
+    private UUID createAdditionalProfile(String email) {
+        User user = new User(email, "hashedpassword123", "Other", "User", "encryptedssn456");
+        user = userRepository.save(user);
+
+        State california = stateRepository.findByStateName("California").orElseThrow();
+        TaxProfile taxProfile = new TaxProfile(user, california, 2024, FilingStatus.SINGLE);
+        taxProfile = taxProfileRepository.save(taxProfile);
+
+        return taxProfile.getProfileId();
     }
 
     private void seedStates() {

@@ -63,14 +63,14 @@ test {
 tasks.named('bootRun') {
     standardInput = System.in
     mainClass='com.capstoneproject.CapstoneProjectApplication'
-//    systemProperty 'spring.profiles.active', 'console'
+    systemProperty 'spring.profiles.active', 'console'
 }
-//tasks.register('runDemo', JavaExec) {
-//    group = 'application'
-//    description = 'Runs the blocking vs reactive demo'
-//    classpath = sourceSets.main.runtimeClasspath
-//    mainClass = 'com.capstoneproject.CapstoneProjectApplication'
-//}
+tasks.register('runDemo', JavaExec) {
+    group = 'application'
+    description = 'Runs the blocking vs reactive demo'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.capstoneproject.CapstoneProjectApplication'
+}
 tasks.register('integrationTest', Test) {
     useJUnitPlatform {
         includeTags 'integration'

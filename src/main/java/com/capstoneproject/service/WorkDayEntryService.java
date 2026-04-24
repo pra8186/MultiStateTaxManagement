@@ -1,6 +1,7 @@
 package com.capstoneproject.service;
 
 import com.capstoneproject.dto.CreateWorkDayEntryRequest;
+import com.capstoneproject.dto.ValidationResponse;
 import com.capstoneproject.dto.WorkDayEntryResponse;
 import com.capstoneproject.entity.State;
 import com.capstoneproject.entity.TaxProfile;
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -40,8 +42,30 @@ public class WorkDayEntryService {
         this.stateRepository = stateRepository;
     }
 
+    @Transactional(readOnly = true)
+    public ValidationResponse validateWorkDayEntry(CreateWorkDayEntryRequest request) {
+        runFullValidation(request);
+        return new ValidationResponse(
+                "Validation successful. Work day entry is ready to be created.", true);
+    }
+
     @Transactional
     public WorkDayEntryResponse createWorkDayEntry(CreateWorkDayEntryRequest request) {
+        ValidatedWorkDayEntry validated = runFullValidation(request);
+
+        WorkDayEntry entry = new WorkDayEntry(
+                validated.taxProfile, validated.state,
+                validated.startDate, validated.endDate,
+                validated.income, validated.workType);
+        workDayEntryRepository.save(entry);
+
+        LOGGER.log(Level.INFO, "Work day entry created successfully for profile: {0}",
+                request.getProfileId());
+
+        return new WorkDayEntryResponse("Work day entry registered successfully!");
+    }
+
+    private ValidatedWorkDayEntry runFullValidation(CreateWorkDayEntryRequest request) {
         UUID profileId = request.getProfileId();
         String homeStateName = request.getHomeState();
         String startDateStr = request.getStartDate();
@@ -55,7 +79,6 @@ public class WorkDayEntryService {
         validateStateName(homeStateName);
         State state = lookupState(homeStateName);
 
-        validateNoDuplicateState(taxProfile, state);
         validateMaxStates(taxProfile, state);
 
         validateStartDate(startDateStr);
@@ -65,18 +88,32 @@ public class WorkDayEntryService {
         LocalDate endDate = parseDate(endDateStr, "End date");
 
         validateDateRange(startDate, endDate);
+        validateNoOverlappingDateRange(taxProfile, startDate, endDate);
 
         validateIncome(income);
         validateWorkType(workTypeStr);
 
         WorkType workType = WorkType.valueOf(workTypeStr.trim().toUpperCase());
+        return new ValidatedWorkDayEntry(taxProfile, state, startDate, endDate, income, workType);
+    }
 
-        WorkDayEntry entry = new WorkDayEntry(taxProfile, state, startDate, endDate, income, workType);
-        workDayEntryRepository.save(entry);
+    private static final class ValidatedWorkDayEntry {
+        final TaxProfile taxProfile;
+        final State state;
+        final LocalDate startDate;
+        final LocalDate endDate;
+        final BigDecimal income;
+        final WorkType workType;
 
-        LOGGER.log(Level.INFO, "Work day entry created successfully for profile: {0}", profileId);
-
-        return new WorkDayEntryResponse("Work day entry registered successfully!");
+        ValidatedWorkDayEntry(TaxProfile taxProfile, State state, LocalDate startDate,
+                              LocalDate endDate, BigDecimal income, WorkType workType) {
+            this.taxProfile = taxProfile;
+            this.state = state;
+            this.startDate = startDate;
+            this.endDate = endDate;
+            this.income = income;
+            this.workType = workType;
+        }
     }
 
     private void validateProfileId(UUID profileId) {
@@ -103,9 +140,15 @@ public class WorkDayEntryService {
                         "Invalid state: " + stateName + ". Please enter a valid state name like California, New York, Texas."));
     }
 
-    private void validateNoDuplicateState(TaxProfile taxProfile, State state) {
-        if (workDayEntryRepository.existsByTaxProfileAndState(taxProfile, state)) {
-            throw new ValidationException("State already registered for this profile.");
+    private void validateNoOverlappingDateRange(TaxProfile taxProfile, LocalDate startDate, LocalDate endDate) {
+        List<WorkDayEntry> overlapping = workDayEntryRepository.findOverlappingEntries(taxProfile, startDate, endDate);
+        if (!overlapping.isEmpty()) {
+            WorkDayEntry conflict = overlapping.get(0);
+            throw new ValidationException(
+                    "Work day entry overlaps with an existing entry from "
+                            + conflict.getStartDate().format(DATE_FORMAT)
+                            + " to "
+                            + conflict.getEndDate().format(DATE_FORMAT) + ".");
         }
     }
 

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,4 +22,10 @@ public interface WorkDayEntryRepositoryV1 extends JpaRepository<WorkDayEntry, UU
     List<WorkDayEntry> findByTaxProfile(TaxProfile taxProfile);
 
     List<WorkDayEntry> findByTaxProfileAndState(TaxProfile taxProfile, State state);
+
+    @Query("SELECT w FROM WorkDayEntry w WHERE w.taxProfile = :taxProfile "
+            + "AND w.startDate <= :endDate AND w.endDate >= :startDate")
+    List<WorkDayEntry> findOverlappingEntries(@Param("taxProfile") TaxProfile taxProfile,
+                                              @Param("startDate") LocalDate startDate,
+                                              @Param("endDate") LocalDate endDate);
 }

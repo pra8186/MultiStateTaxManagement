@@ -17,7 +17,6 @@ Thumbs.db
 
 # Environment
 .env
-application.properties
 app_prop.txt
 
 # Compiled classes
@@ -36,7 +35,7 @@ build/
 .gradle/
 gradle-app.setting
 !gradle-wrapper.jar
-seed.sql
+seed_app_data.sql
 
 # Extracted dependency sources
 io/
