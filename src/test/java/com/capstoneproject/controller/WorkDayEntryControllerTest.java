@@ -138,6 +138,77 @@ class WorkDayEntryControllerTest {
                         "Invalid work type: INVALID. Valid values are: REMOTE, ONSITE, CONFERENCE, RELOCATION."));
     }
 
+    // ========== VALIDATE ENDPOINT TEST CASES ==========
+
+    @Test
+    void shouldReturn200WhenValidateEndpointReceivesValidEntry() throws Exception {
+        Map<String, Object> request = buildRequestMap(
+                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                75000.00, "REMOTE");
+
+        mockMvc.perform(post("/api/v1/workdayentry/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.message").value(
+                        "Validation successful. Work day entry is ready to be created."));
+    }
+
+    @Test
+    void shouldReturn400FromValidateEndpointForOverlappingDateRange() throws Exception {
+        Map<String, Object> seed = buildRequestMap(
+                testProfileId.toString(), "California", "2024-01-01", "2024-03-31",
+                30000.00, "REMOTE");
+        mockMvc.perform(post("/api/v1/workdayentry")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(seed)))
+                .andExpect(status().isCreated());
+
+        Map<String, Object> overlapping = buildRequestMap(
+                testProfileId.toString(), "New York", "2024-02-15", "2024-04-15",
+                25000.00, "ONSITE");
+
+        mockMvc.perform(post("/api/v1/workdayentry/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(overlapping)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation Error"))
+                .andExpect(jsonPath("$.message",
+                        org.hamcrest.Matchers.containsString("overlaps with an existing entry")));
+    }
+
+    @Test
+    void shouldReturn400FromValidateEndpointForInvalidState() throws Exception {
+        Map<String, Object> request = buildRequestMap(
+                testProfileId.toString(), "Narnia", "2024-01-15", "2024-06-30",
+                75000.00, "REMOTE");
+
+        mockMvc.perform(post("/api/v1/workdayentry/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation Error"))
+                .andExpect(jsonPath("$.message",
+                        org.hamcrest.Matchers.containsString("Invalid state: Narnia")));
+    }
+
+    @Test
+    void validateEndpointShouldNotPersistEntry() throws Exception {
+        Map<String, Object> request = buildRequestMap(
+                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                75000.00, "REMOTE");
+
+        mockMvc.perform(post("/api/v1/workdayentry/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+
+        long count = workDayEntryRepository.findByTaxProfile(
+                taxProfileRepository.findById(testProfileId).orElseThrow()).size();
+        org.junit.jupiter.api.Assertions.assertEquals(0, count);
+    }
+
     // ========== HELPER METHODS ==========
 
     private Map<String, Object> buildRequestMap(String profileId, String homeState,
