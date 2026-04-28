@@ -72,22 +72,22 @@ Run against a real PostgreSQL database. Cover:
 
 4. **Build:**
    ```bash
-   ./gradlew clean build
+   cd backend && ./gradlew clean build
    ```
 
 5. **Run unit tests** (no PostgreSQL needed):
    ```bash
-   ./gradlew test
+   cd backend && ./gradlew test
    ```
 
 6. **Run integration tests** (needs PostgreSQL):
    ```bash
-   ./gradlew integrationTest
+   cd backend && ./gradlew integrationTest
    ```
 
 7. **Run all tests:**
    ```bash
-   ./gradlew test integrationTest
+   cd backend && ./gradlew test integrationTest
    ```
 
 ## How to Use the ORM
