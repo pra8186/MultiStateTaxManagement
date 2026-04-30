@@ -36,6 +36,7 @@ lerna-debug.log*
 backend/build/
 backend/.gradle/
 backend/out/
+.gradle/
 gradle-app.setting
 !gradle-wrapper.jar
 seed.sql
