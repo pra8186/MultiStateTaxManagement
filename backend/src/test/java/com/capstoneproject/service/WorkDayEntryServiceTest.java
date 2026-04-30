@@ -492,9 +492,9 @@ class WorkDayEntryServiceTest {
 
         ValidationResponse response = workDayEntryService.validateWorkDayEntry(request);
 
-        assertTrue(response.isValid());
+        assertTrue(response.valid());
         assertEquals("Validation successful. Work day entry is ready to be created.",
-                response.getMessage());
+                response.message());
     }
 
     @Test
