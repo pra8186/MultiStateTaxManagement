@@ -2,7 +2,10 @@ package com.capstoneproject.service;
 
 import com.capstoneproject.dto.CreateTaxProfileRequest;
 import com.capstoneproject.dto.TaxProfileResponse;
+import com.capstoneproject.entity.FilingStatus;
 import com.capstoneproject.entity.State;
+import com.capstoneproject.entity.TaxProfile;
+import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
@@ -422,6 +425,75 @@ class TaxProfileServiceTest {
                 () -> taxProfileService.createTaxProfile(request));
 
         assertTrue(exception.getMessage().contains("SSN must be exactly 9 digits"));
+    }
+
+    // ========== CARRY-FORWARD TEST CASES ==========
+
+    @Test
+    void getOrCarryForwardShouldReturnExistingProfileWhenPresent() {
+        CreateTaxProfileRequest request = buildRequest(
+                "Carry", "Forward", "existing@example.com", "Password123", "111111111",
+                "California", 2024, "SINGLE", 0);
+        TaxProfileResponse created = taxProfileService.createTaxProfile(request);
+
+        User user = userRepository.findById(created.getUserId()).orElseThrow();
+        TaxProfile result = taxProfileService.getOrCarryForward(user, 2024);
+
+        assertEquals(created.getProfileId(), result.getProfileId());
+    }
+
+    @Test
+    void getOrCarryForwardShouldCreateNewProfileCopyingPriorYearDetails() {
+        CreateTaxProfileRequest request = buildRequest(
+                "Carry", "Forward", "newyear@example.com", "Password123", "222222222",
+                "New York", 2024, "MFJ", 2);
+        TaxProfileResponse created = taxProfileService.createTaxProfile(request);
+
+        User user = userRepository.findById(created.getUserId()).orElseThrow();
+        TaxProfile result = taxProfileService.getOrCarryForward(user, 2025);
+
+        assertNotEquals(created.getProfileId(), result.getProfileId());
+        assertEquals(2025, result.getTaxYear());
+        assertEquals("New York", result.getHomeState().getStateName());
+        assertEquals(FilingStatus.MFJ, result.getFilingStatus());
+        assertEquals(2, result.getDependentCount());
+
+        // Persisted, not just transient.
+        assertTrue(taxProfileRepository.findByUserAndTaxYear(user, 2025).isPresent());
+    }
+
+    @Test
+    void getOrCarryForwardShouldSkipNonContiguousYearsAndCopyMostRecentPrior() {
+        // Register a 2023 profile, never use 2024 or 2025, then ask for 2026.
+        // Should carry forward from 2023 (the most recent prior).
+        CreateTaxProfileRequest request = buildRequest(
+                "Skip", "Years", "skipper@example.com", "Password123", "333333333",
+                "Texas", 2023, "SINGLE", 0);
+        TaxProfileResponse created = taxProfileService.createTaxProfile(request);
+
+        User user = userRepository.findById(created.getUserId()).orElseThrow();
+        TaxProfile result = taxProfileService.getOrCarryForward(user, 2026);
+
+        assertEquals(2026, result.getTaxYear());
+        assertEquals("Texas", result.getHomeState().getStateName());
+        assertEquals(FilingStatus.SINGLE, result.getFilingStatus());
+    }
+
+    @Test
+    void getOrCarryForwardShouldThrowWhenUserHasNoPriorProfile() {
+        // Create a user without any tax profile by registering with year 2025
+        // and then asking for an *earlier* year (2024). Carry-forward looks
+        // strictly *prior*, so it has nothing to copy.
+        CreateTaxProfileRequest request = buildRequest(
+                "No", "Prior", "noprior@example.com", "Password123", "444444444",
+                "California", 2025, "SINGLE", 0);
+        TaxProfileResponse created = taxProfileService.createTaxProfile(request);
+
+        User user = userRepository.findById(created.getUserId()).orElseThrow();
+
+        ValidationException ex = assertThrows(ValidationException.class,
+                () -> taxProfileService.getOrCarryForward(user, 2024));
+        assertTrue(ex.getMessage().contains("No prior tax profile"));
     }
 
     // ========== HELPER METHODS ==========
