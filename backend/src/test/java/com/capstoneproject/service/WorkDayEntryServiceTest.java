@@ -488,7 +488,8 @@ class WorkDayEntryServiceTest {
 
     @Test
     void shouldRejectStartAndEndDateInDifferentYears() {
-        // Edge case: start in 2024 (profile year), end in 2025. Should reject.
+        // Edge case: start in 2024, end in 2025. Multi-year ranges are rejected
+        // before the profile-year check fires; tax periods don't span years.
         CreateWorkDayEntryRequest request = buildCreateRequest(
                 testProfileId, "California", "2024-12-15", "2025-01-15",
                 new BigDecimal("5000.00"), "REMOTE");
@@ -496,7 +497,7 @@ class WorkDayEntryServiceTest {
         ValidationException exception = assertThrows(ValidationException.class,
                 () -> workDayEntryService.createWorkDayEntry(request));
 
-        assertTrue(exception.getMessage().contains("must fall within the profile's tax year"));
+        assertTrue(exception.getMessage().contains("cannot span multiple tax years"));
     }
 
     @Test
@@ -547,6 +548,15 @@ class WorkDayEntryServiceTest {
                 () -> workDayEntryService.validateWorkDayEntry(fakeUserId, "2024-01-01", "2024-06-30"));
 
         assertTrue(exception.getMessage().contains("User not found"));
+    }
+
+    @Test
+    void validateShouldRejectDateRangeSpanningMultipleYears() {
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.validateWorkDayEntry(
+                        testUserId, "2024-12-15", "2025-01-15"));
+
+        assertTrue(exception.getMessage().contains("cannot span multiple tax years"));
     }
 
     @Test
