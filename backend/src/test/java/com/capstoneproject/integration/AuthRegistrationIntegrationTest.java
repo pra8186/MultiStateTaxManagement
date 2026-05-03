@@ -108,4 +108,51 @@ class AuthRegistrationIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("Duplicate Email"));
     }
+
+    @Test
+    void register_endToEnd_duplicateSsnReturns409() throws Exception {
+        Map<String, Object> first = new HashMap<>();
+        first.put("email", "ssn-a@example.com");
+        first.put("password", "Password123");
+        first.put("firstName", "First");
+        first.put("lastName", "User");
+        first.put("ssn", "555555555");
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(first)))
+                .andExpect(status().isCreated());
+
+        // Same SSN, different email — must surface a 409 with Duplicate SSN.
+        Map<String, Object> second = new HashMap<>();
+        second.put("email", "ssn-b@example.com");
+        second.put("password", "Password123");
+        second.put("firstName", "Second");
+        second.put("lastName", "User");
+        second.put("ssn", "555555555");
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(second)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Duplicate SSN"));
+    }
+
+    @Test
+    void register_endToEnd_emailIsStoredLowercase() throws Exception {
+        Map<String, Object> body = new HashMap<>();
+        body.put("email", "Alice@Example.COM");
+        body.put("password", "Password123");
+        body.put("firstName", "Alice");
+        body.put("lastName", "Mixed");
+        body.put("ssn", "222333444");
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated());
+
+        User saved = userRepository.findByEmail("alice@example.com").orElseThrow();
+        assertEquals("alice@example.com", saved.getEmail());
+    }
 }

@@ -3,6 +3,7 @@ package com.capstoneproject.controller;
 import com.capstoneproject.entity.Role;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.DuplicateEmailException;
+import com.capstoneproject.exception.DuplicateSsnException;
 import com.capstoneproject.exception.GlobalExceptionHandler;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.service.UserService;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -127,6 +129,59 @@ class AuthControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Duplicate Email"));
+    }
+
+    @Test
+    void register_duplicateSsn_returns409WithDuplicateSsnError() throws Exception {
+        when(userService.register(any()))
+                .thenThrow(new DuplicateSsnException("SSN already registered"));
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validRequestBody())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Duplicate SSN"))
+                .andExpect(jsonPath("$.message").value("SSN already registered"));
+    }
+
+    @Test
+    void register_dataIntegrityViolation_returns409WithGenericMessage() throws Exception {
+        when(userService.register(any()))
+                .thenThrow(new DataIntegrityViolationException("constraint violation: idx_users_some_unique"));
+
+        String responseBody = mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validRequestBody())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Data Conflict"))
+                .andReturn().getResponse().getContentAsString();
+
+        // The sanitized message must NOT leak constraint names or SQL detail.
+        assert !responseBody.contains("idx_users_some_unique") : "leaked constraint name: " + responseBody;
+        assert !responseBody.contains("constraint violation") : "leaked DB error text: " + responseBody;
+    }
+
+    @Test
+    void register_malformedJson_returns400() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Malformed Request"));
+    }
+
+    @Test
+    void register_validationErrors_returns400WithFieldDetails() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Validation Error"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("required")));
     }
 
     @Test

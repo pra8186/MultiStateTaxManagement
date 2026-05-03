@@ -4,6 +4,7 @@ import com.capstoneproject.dto.RegisterRequest;
 import com.capstoneproject.entity.Role;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.DuplicateEmailException;
+import com.capstoneproject.exception.DuplicateSsnException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.util.SsnEncryptionUtil;
@@ -160,4 +161,64 @@ class UserServiceRegistrationTest {
         assertTrue(ex.getMessage().contains("Last name"));
         verify(userRepository, never()).save(any(User.class));
     }
+
+    @Test
+    void register_duplicateSsn_throwsDuplicateSsnException() {
+        RegisterRequest request = new RegisterRequest(
+                VALID_EMAIL, VALID_PASSWORD, VALID_FIRST_NAME, VALID_LAST_NAME, VALID_SSN);
+
+        when(userRepository.existsByEmail(VALID_EMAIL)).thenReturn(false);
+        when(ssnEncryptionUtil.encrypt(VALID_SSN)).thenReturn("ENC_SSN");
+        when(userRepository.existsBySsnEncrypted("ENC_SSN")).thenReturn(true);
+
+        DuplicateSsnException ex = assertThrows(DuplicateSsnException.class,
+                () -> userService.register(request));
+
+        // The message must NOT include the SSN (raw or encrypted) — PII rule.
+        assertTrue(!ex.getMessage().contains(VALID_SSN));
+        assertTrue(!ex.getMessage().contains("ENC_SSN"));
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void register_emailWithMixedCase_normalizesToLowercaseBeforeDuplicateCheck() {
+        String mixedCaseEmail = "Alice@Example.COM";
+        String normalizedEmail = "alice@example.com";
+
+        RegisterRequest request = new RegisterRequest(
+                mixedCaseEmail, VALID_PASSWORD, VALID_FIRST_NAME, VALID_LAST_NAME, VALID_SSN);
+
+        when(userRepository.existsByEmail(normalizedEmail)).thenReturn(true);
+
+        assertThrows(DuplicateEmailException.class, () -> userService.register(request));
+
+        // Duplicate check must be against the normalized form, never the raw mixed-case input.
+        verify(userRepository).existsByEmail(normalizedEmail);
+        verify(userRepository, never()).existsByEmail(mixedCaseEmail);
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void register_emailWithMixedCase_storesAsLowercase() {
+        RegisterRequest request = new RegisterRequest(
+                "Alice@Example.COM", VALID_PASSWORD, VALID_FIRST_NAME, VALID_LAST_NAME, VALID_SSN);
+
+        when(userRepository.existsByEmail("alice@example.com")).thenReturn(false);
+        when(ssnEncryptionUtil.encrypt(VALID_SSN)).thenReturn("ENC_SSN");
+        when(userRepository.existsBySsnEncrypted("ENC_SSN")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        userService.register(request);
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        assertEquals("alice@example.com", captor.getValue().getEmail());
+    }
+
+    // NOTE: A leading/trailing whitespace test was specified but cannot run
+    // without modifying the existing private validateEmail method (which is
+    // off-limits per the task's hard constraints). The trim() in
+    // registerInternal is still in place for defense-in-depth — if a future
+    // change relaxes validateEmail to allow padded input, the trim will
+    // already do the right thing.
 }

@@ -4,8 +4,10 @@ import com.capstoneproject.dto.ApiErrorResponse;
 import com.capstoneproject.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -67,6 +69,14 @@ public class GlobalExceptionHandler {
                         "Duplicate Email", ex.getMessage()));
     }
 
+    @ExceptionHandler(DuplicateSsnException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateSsn(DuplicateSsnException ex) {
+        logger.warn("Duplicate SSN: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(),
+                        "Duplicate SSN", ex.getMessage()));
+    }
+
     @ExceptionHandler(TaxProfileNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleProfileNotFound(TaxProfileNotFoundException ex) {
         logger.warn("Profile not found: {}", ex.getMessage());
@@ -86,6 +96,31 @@ public class GlobalExceptionHandler {
         logger.error("Tax computation failed: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ErrorResponse("Tax computation failed", ex.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleMalformedRequest(HttpMessageNotReadableException ex) {
+        // Log the parse error server-side for debugging, but never include it in
+        // the client response — the underlying parser detail can leak field
+        // names, byte offsets, or stack frames.
+        logger.warn("Malformed request body: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                        "Malformed Request",
+                        "Request body is invalid or could not be parsed."));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        // Safety net for any unique-constraint violation the service didn't
+        // pre-check. Log the full exception (and root cause) server-side, but
+        // return a sanitized message to the client — never leak constraint
+        // names, SQL, or field values.
+        logger.warn("Unhandled data integrity violation", ex);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(),
+                        "Data Conflict",
+                        "A data conflict prevented the request from being completed."));
     }
 
     @ExceptionHandler(Exception.class)

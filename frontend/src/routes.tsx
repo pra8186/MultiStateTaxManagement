@@ -6,6 +6,7 @@ import { UserProvider } from '@/providers/UserContext';
 import { LoadingSkeleton } from '@/features/dashboard/components/LoadingSkeleton';
 import { ComingSoonPage } from '@/features/comingSoon/ComingSoonPage';
 import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
+import { SignupPage } from '@/features/auth/pages/SignupPage';
 
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
@@ -33,6 +34,10 @@ const dashboardRouteElement = (
  * is provided automatically.
  */
 export const router = createBrowserRouter([
+  // Public auth routes (no AppShell — no sidebar on these pages)
+  { path: '/signup', element: <SignupPage /> },
+  { path: '/login', element: <ComingSoonPage feature="Login" /> },
+
   {
     path: '/',
     element: <AppShell />,
