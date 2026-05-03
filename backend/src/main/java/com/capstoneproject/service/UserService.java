@@ -1,6 +1,8 @@
 package com.capstoneproject.service;
 
+import com.capstoneproject.dto.RegisterRequest;
 import com.capstoneproject.entity.User;
+import com.capstoneproject.exception.DuplicateEmailException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.util.SsnEncryptionUtil;
@@ -36,6 +38,35 @@ public class UserService {
                                  String password, String ssn) {
         return userRepository.findByEmail(email)
                 .orElseGet(() -> createUser(email, firstName, lastName, password, ssn));
+    }
+
+    @Transactional
+    public User register(RegisterRequest request) {
+        return registerInternal(
+                request.email(), request.firstName(), request.lastName(),
+                request.password(), request.ssn());
+    }
+
+    private User registerInternal(String email, String firstName, String lastName,
+                                  String password, String ssn) {
+        validateFirstName(firstName);
+        validateLastName(lastName);
+        validateEmail(email);
+        validatePassword(password);
+        validateSsn(ssn);
+
+        if (userRepository.existsByEmail(email)) {
+            throw new DuplicateEmailException("Email already exists: " + email);
+        }
+
+        String passwordHash = passwordEncoder.encode(password);
+        String ssnEncrypted = ssnEncryptionUtil.encrypt(ssn);
+
+        User user = new User(email, passwordHash, firstName, lastName, ssnEncrypted);
+        // role defaults to USER via the entity's field initializer.
+        user = userRepository.save(user);
+        LOGGER.log(Level.INFO, "User registered with ID: {0}", user.getUserId());
+        return user;
     }
 
     private User createUser(String email, String firstName, String lastName,

@@ -54,6 +54,9 @@ public class TaxProfile {
     @Column(name = "filing_status", nullable = false)
     private FilingStatus filingStatus;
 
+    @Column(name = "is_editable", nullable = false)
+    private boolean isEditable = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -114,6 +117,14 @@ public class TaxProfile {
 
     public void setFilingStatus(FilingStatus filingStatus) {
         this.filingStatus = filingStatus;
+    }
+
+    public boolean isEditable() {
+        return isEditable;
+    }
+
+    public void setEditable(boolean editable) {
+        this.isEditable = editable;
     }
 
     public LocalDateTime getCreatedAt() {
