@@ -39,7 +39,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
       { path: 'dashboard', element: <DashboardLanding /> },
-      { path: 'dashboard/:profileId', element: dashboardRouteElement },
+      { path: 'dashboard/:userId', element: dashboardRouteElement },
       { path: 'work-day-entry', element: <ComingSoonPage feature="Work Day Entry" /> },
       { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
       { path: 'alerts', element: <ComingSoonPage feature="Alerts & Notifications" /> },

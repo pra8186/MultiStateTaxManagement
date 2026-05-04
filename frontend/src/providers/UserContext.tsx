@@ -2,7 +2,7 @@ import { createContext, useMemo, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 
 export interface UserContextValue {
-  profileId: string | undefined;
+  userId: string | undefined;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- the context object is consumed by the sibling useUserContext hook
@@ -13,7 +13,7 @@ interface UserProviderProps {
 }
 
 export function UserProvider({ children }: UserProviderProps) {
-  const { profileId } = useParams<{ profileId: string }>();
-  const value = useMemo<UserContextValue>(() => ({ profileId }), [profileId]);
+  const { userId } = useParams<{ userId: string }>();
+  const value = useMemo<UserContextValue>(() => ({ userId }), [userId]);
   return <UserContext.Provider value={value}>{children}</UserContext.Provider>;
 }

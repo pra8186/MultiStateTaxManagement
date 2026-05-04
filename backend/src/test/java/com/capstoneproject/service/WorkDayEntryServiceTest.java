@@ -16,9 +16,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,7 +35,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @ActiveProfiles("test")
+@Import(WorkDayEntryServiceTest.SupportBeans.class)
 class WorkDayEntryServiceTest {
+
+    @TestConfiguration
+    static class SupportBeans {
+        @Bean
+        @Primary
+        Clock workDayEntryTestClock() {
+            // Pinned to 2024 so the existing 2024-based fixtures stay valid under
+            // the new past-year rejection rule. Production behavior is unchanged.
+            return Clock.fixed(Instant.parse("2024-01-01T00:00:00Z"), ZoneOffset.UTC);
+        }
+    }
 
     @Autowired
     private WorkDayEntryService workDayEntryService;

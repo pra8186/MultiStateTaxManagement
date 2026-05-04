@@ -16,17 +16,13 @@ import { ErrorMessage } from './components/ErrorMessage';
 import { YearSelect } from './components/YearSelect';
 import { EmptyState } from './components/EmptyState';
 
-const CURRENT_YEAR = new Date().getFullYear();
-const EARLIEST_YEAR = 2023;
-const YEAR_OPTIONS: readonly number[] = Array.from(
-  { length: CURRENT_YEAR - EARLIEST_YEAR + 1 },
-  (_, i) => CURRENT_YEAR - i,
-);
+const DEFAULT_YEAR = 2026;
+const YEAR_OPTIONS: readonly number[] = [2026, 2027, 2028];
 
 export function DashboardPage() {
-  const { profileId } = useUserContext();
-  const [selectedYear, setSelectedYear] = useState<number>(CURRENT_YEAR);
-  const { data, isLoading, isError, error, refetch } = useComputeData(profileId, selectedYear);
+  const { userId } = useUserContext();
+  const [selectedYear, setSelectedYear] = useState<number>(DEFAULT_YEAR);
+  const { data, isLoading, isError, error, refetch } = useComputeData(userId, selectedYear);
 
   const kpis = useMemo(() => {
     if (!data) return null;
@@ -37,12 +33,12 @@ export function DashboardPage() {
     return { totalDays, filingRequired };
   }, [data]);
 
-  if (!profileId) {
+  if (!userId) {
     return (
       <div className="p-6">
         <ErrorMessage
-          title="No profile selected"
-          message="A profile id is required to load dashboard data."
+          title="No user selected"
+          message="A user id is required to load dashboard data."
         />
       </div>
     );

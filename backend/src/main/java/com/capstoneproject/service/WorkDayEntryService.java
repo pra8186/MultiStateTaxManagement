@@ -15,13 +15,16 @@ import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.repository.WorkDayEntryRepositoryV1;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -37,17 +40,21 @@ public class WorkDayEntryService {
     private final StateRepository stateRepository;
     private final UserRepository userRepository;
     private final TaxProfileService taxProfileService;
+    private final Clock clock;
 
     public WorkDayEntryService(WorkDayEntryRepositoryV1 workDayEntryRepository,
                                TaxProfileRepositoryV1 taxProfileRepository,
                                StateRepository stateRepository,
                                UserRepository userRepository,
-                               TaxProfileService taxProfileService) {
+                               TaxProfileService taxProfileService,
+                               ObjectProvider<Clock> clockProvider) {
         this.workDayEntryRepository = workDayEntryRepository;
         this.taxProfileRepository = taxProfileRepository;
         this.stateRepository = stateRepository;
         this.userRepository = userRepository;
         this.taxProfileService = taxProfileService;
+        Objects.requireNonNull(clockProvider, "clockProvider must not be null");
+        this.clock = clockProvider.getIfAvailable(() -> Clock.systemDefaultZone());
     }
 
     // Not @Transactional(readOnly = true) — carry-forward may insert a new
@@ -118,8 +125,17 @@ public class WorkDayEntryService {
 
         validateDateRange(start, end);
         validateSingleYearRange(start, end);
+        validateNotPastYear(start);
 
         return new DateRange(start, end);
+    }
+
+    private void validateNotPastYear(LocalDate startDate) {
+        int currentYear = LocalDate.now(clock).getYear();
+        if (startDate.getYear() < currentYear) {
+            throw new ValidationException(
+                    "Work day entries for past years are not allowed. Please enter dates for the current year or later.");
+        }
     }
 
     private static final class DateRange {
