@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
 import { isHttpStatus } from '@/api/client';
-import { useUserContext } from '@/hooks/useUserContext';
+import { useAuth } from '@/providers/AuthContext';
 import { useComputeData } from '@/hooks/useComputeData';
 import { formatCurrency, formatPercent, formatNumber } from '@/lib/format';
 import { stateNameFromCode } from '@/lib/stateNames';
@@ -24,9 +24,9 @@ const YEAR_OPTIONS: readonly number[] = Array.from(
 );
 
 export function DashboardPage() {
-  const { profileId } = useUserContext();
+  const { user } = useAuth();
   const [selectedYear, setSelectedYear] = useState<number>(CURRENT_YEAR);
-  const { data, isLoading, isError, error, refetch } = useComputeData(profileId, selectedYear);
+  const { data, isLoading, isError, error, refetch } = useComputeData(user?.userId, selectedYear);
 
   const kpis = useMemo(() => {
     if (!data) return null;
@@ -37,12 +37,12 @@ export function DashboardPage() {
     return { totalDays, filingRequired };
   }, [data]);
 
-  if (!profileId) {
+  if (!user) {
     return (
       <div className="p-6">
         <ErrorMessage
-          title="No profile selected"
-          message="A profile id is required to load dashboard data."
+          title="Not logged in"
+          message="Please log in to view your tax dashboard."
         />
       </div>
     );

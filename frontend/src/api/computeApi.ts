@@ -48,17 +48,10 @@ export interface ComputeResult {
   overallEffectiveRate: number;
 }
 
-// Tax year is sent as a query parameter. The backend story to accept `year` is
-// in flight; the parameter shape may end up differently (e.g. `taxYear` instead
-// of `year`). Centralize the parameter name here so adapting later is one edit.
-const YEAR_QUERY_PARAM = 'year';
-
-export async function getCompute(profileId: string, year?: number): Promise<ComputeResult> {
-  const params = year !== undefined ? { [YEAR_QUERY_PARAM]: year } : undefined;
-  const { data } = await apiClient.get<ComputeResult>(
-    `/api/v1/profiles/${profileId}/compute`,
-    { params },
-  );
+export async function getCompute(userId: string, year: number): Promise<ComputeResult> {
+  const { data } = await apiClient.get<ComputeResult>('/api/v1/compute', {
+    params: { userId, year },
+  });
   return data;
 }
 

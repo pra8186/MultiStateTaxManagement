@@ -1,0 +1,121 @@
+package com.capstoneproject.controller;
+
+import com.capstoneproject.dto.AuthResponse;
+import com.capstoneproject.dto.GoogleLoginRequest;
+import com.capstoneproject.dto.LoginRequest;
+import com.capstoneproject.entity.User;
+import com.capstoneproject.exception.AuthenticationException;
+import com.capstoneproject.repository.UserRepository;
+import com.capstoneproject.service.AuthService;
+import com.capstoneproject.util.JwtUtil;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Duration;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+public class AuthController {
+
+    private static final String ACCESS_TOKEN_COOKIE = "access_token";
+    private static final Duration ACCESS_TOKEN_MAX_AGE = Duration.ofHours(1);
+
+    private final AuthService authService;
+    private final JwtUtil jwtUtil;
+    private final UserRepository userRepository;
+    private final boolean secureCookies;
+
+    public AuthController(AuthService authService,
+                          JwtUtil jwtUtil,
+                          UserRepository userRepository,
+                          @Value("${app.cookie.secure:false}") boolean secureCookies) {
+        this.authService = authService;
+        this.jwtUtil = jwtUtil;
+        this.userRepository = userRepository;
+        this.secureCookies = secureCookies;
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
+                                              HttpServletResponse response) {
+        User user = authService.authenticateWithEmail(request.email(), request.password());
+        return handleSuccessfulAuth(user, response);
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<AuthResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request,
+                                                    HttpServletResponse response) {
+        User user = authService.authenticateWithGoogle(request.idToken());
+        return handleSuccessfulAuth(user, response);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletResponse response) {
+        clearAccessTokenCookie(response);
+        SecurityContextHolder.clearContext();
+        return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<AuthResponse> me() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof UUID userId)) {
+            throw new AuthenticationException("Not authenticated");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AuthenticationException("User not found"));
+
+        return ResponseEntity.ok(toAuthResponse(user));
+    }
+
+    private ResponseEntity<AuthResponse> handleSuccessfulAuth(User user,
+                                                              HttpServletResponse response) {
+        String accessToken = jwtUtil.generateAccessToken(user.getUserId(), user.getEmail());
+        addAccessTokenCookie(response, accessToken);
+        return ResponseEntity.ok(toAuthResponse(user));
+    }
+
+    private void addAccessTokenCookie(HttpServletResponse response, String token) {
+        ResponseCookie cookie = ResponseCookie.from(ACCESS_TOKEN_COOKIE, token)
+                .httpOnly(true)
+                .secure(secureCookies)
+                .path("/")
+                .maxAge(ACCESS_TOKEN_MAX_AGE)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private void clearAccessTokenCookie(HttpServletResponse response) {
+        ResponseCookie cookie = ResponseCookie.from(ACCESS_TOKEN_COOKIE, "")
+                .httpOnly(true)
+                .secure(secureCookies)
+                .path("/")
+                .maxAge(Duration.ZERO)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private AuthResponse toAuthResponse(User user) {
+        return new AuthResponse(
+                user.getUserId(),
+                user.getEmail(),
+                user.getFirstName(),
+                user.getLastName()
+        );
+    }
+}

@@ -35,6 +35,17 @@ dependencies {
     implementation 'at.favre.lib:bcrypt:0.10.2'
     implementation 'org.springframework.security:spring-security-crypto'
 
+    // Spring Security (filter chain for JWT auth)
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+
+    // JWT (creation + validation)
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+
+    // Google OAuth ID-token verification
+    implementation 'com.google.api-client:google-api-client:2.7.2'
+
     // Loads .env into Spring property sources
     implementation 'me.paulschwarz:spring-dotenv:4.0.0'
 

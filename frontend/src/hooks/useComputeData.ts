@@ -4,18 +4,18 @@ import { getCompute, type ComputeResult } from '@/api/computeApi';
 const REFETCH_INTERVAL_MS = 30_000;
 
 export function useComputeData(
-  profileId: string | undefined,
+  userId: string | undefined,
   year: number,
 ): UseQueryResult<ComputeResult, Error> {
   return useQuery<ComputeResult, Error>({
-    queryKey: ['compute', profileId, year],
+    queryKey: ['compute', userId, year],
     queryFn: () => {
-      if (!profileId) {
-        throw new Error('profileId is required');
+      if (!userId) {
+        throw new Error('userId is required');
       }
-      return getCompute(profileId, year);
+      return getCompute(userId, year);
     },
-    enabled: Boolean(profileId),
+    enabled: Boolean(userId),
     refetchInterval: REFETCH_INTERVAL_MS,
     refetchOnWindowFocus: true,
   });

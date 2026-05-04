@@ -25,9 +25,11 @@ public class UserService {
     private final BCryptPasswordEncoder passwordEncoder;
     private final SsnEncryptionUtil ssnEncryptionUtil;
 
-    public UserService(UserRepository userRepository, SsnEncryptionUtil ssnEncryptionUtil) {
+    public UserService(UserRepository userRepository,
+                       BCryptPasswordEncoder passwordEncoder,
+                       SsnEncryptionUtil ssnEncryptionUtil) {
         this.userRepository = userRepository;
-        this.passwordEncoder = new BCryptPasswordEncoder();
+        this.passwordEncoder = passwordEncoder;
         this.ssnEncryptionUtil = ssnEncryptionUtil;
     }
 

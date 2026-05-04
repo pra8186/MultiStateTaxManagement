@@ -1,11 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 
+import { RootLayout } from '@/layouts/RootLayout';
 import { AppShell } from '@/layouts/AppShell';
 import { UserProvider } from '@/providers/UserContext';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { LoadingSkeleton } from '@/features/dashboard/components/LoadingSkeleton';
 import { ComingSoonPage } from '@/features/comingSoon/ComingSoonPage';
 import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
+import { LoginPage } from '@/pages/LoginPage';
 
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
@@ -25,24 +28,30 @@ const dashboardRouteElement = (
   </UserProvider>
 );
 
-/**
- * Central route definitions.
- *
- * The shell layout (side navigation + main content area) wraps every page so
- * teammates only need to add their feature route under `children` — the nav
- * is provided automatically.
- */
 export const router = createBrowserRouter([
   {
-    path: '/',
-    element: <AppShell />,
+    element: <RootLayout />,
     children: [
-      { index: true, element: <Navigate to="/dashboard" replace /> },
-      { path: 'dashboard', element: <DashboardLanding /> },
-      { path: 'dashboard/:profileId', element: dashboardRouteElement },
-      { path: 'work-day-entry', element: <ComingSoonPage feature="Work Day Entry" /> },
-      { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
-      { path: 'alerts', element: <ComingSoonPage feature="Alerts & Notifications" /> },
+      {
+        path: '/login',
+        element: <LoginPage />,
+      },
+      {
+        path: '/',
+        element: (
+          <ProtectedRoute>
+            <AppShell />
+          </ProtectedRoute>
+        ),
+        children: [
+          { index: true, element: <Navigate to="/dashboard" replace /> },
+          { path: 'dashboard', element: <DashboardLanding /> },
+          { path: 'dashboard/:profileId', element: dashboardRouteElement },
+          { path: 'work-day-entry', element: <ComingSoonPage feature="Work Day Entry" /> },
+          { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
+          { path: 'alerts', element: <ComingSoonPage feature="Alerts & Notifications" /> },
+        ],
+      },
     ],
   },
 ]);
