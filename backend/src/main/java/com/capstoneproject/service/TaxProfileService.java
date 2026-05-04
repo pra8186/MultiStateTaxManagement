@@ -8,6 +8,7 @@ import com.capstoneproject.entity.TaxProfile;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.capstoneproject.repository.StateRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import org.springframework.stereotype.Service;
@@ -126,6 +127,38 @@ public class TaxProfileService {
         if (taxProfileRepository.existsByUserAndTaxYear(user, taxYear)) {
             throw new DuplicateProfileException(
                     "A tax profile already exists for this user for tax year " + taxYear + ".");
+        }
+    }
+
+    /**
+     * Returns the user's tax profile for the given year. If one does not yet
+     * exist, copies the user's most recent prior profile into a new row for
+     * the requested year (carry-forward). Throws if the user has no prior
+     * profile at all — that should not happen post-registration since signup
+     * is required to create the first profile.
+     */
+    @Transactional
+    public TaxProfile getOrCarryForward(User user, int taxYear) {
+        return taxProfileRepository.findByUserAndTaxYear(user, taxYear)
+                .orElseGet(() -> carryForward(user, taxYear));
+    }
+
+    private TaxProfile carryForward(User user, int taxYear) {
+        TaxProfile prior = taxProfileRepository
+                .findFirstByUserAndTaxYearLessThanOrderByTaxYearDesc(user, taxYear)
+                .orElseThrow(() -> new ValidationException(
+                        "No prior tax profile to carry forward for tax year " + taxYear + "."));
+
+        TaxProfile next = new TaxProfile(user, prior.getHomeState(), taxYear, prior.getFilingStatus());
+        next.setDependentCount(prior.getDependentCount());
+
+        try {
+            return taxProfileRepository.save(next);
+        } catch (DataIntegrityViolationException e) {
+            // Race: another concurrent request created the same (user, year) row first.
+            // The unique constraint protects us — fetch and return the winning row.
+            return taxProfileRepository.findByUserAndTaxYear(user, taxYear)
+                    .orElseThrow(() -> e);
         }
     }
 }

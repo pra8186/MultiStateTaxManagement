@@ -1,25 +1,48 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
+
+import { AppShell } from '@/layouts/AppShell';
+import { UserProvider } from '@/providers/UserContext';
+import { LoadingSkeleton } from '@/features/dashboard/components/LoadingSkeleton';
+import { ComingSoonPage } from '@/features/comingSoon/ComingSoonPage';
+import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
+
+const DashboardPage = lazy(() =>
+  import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+
+const dashboardRouteElement = (
+  <UserProvider>
+    <Suspense
+      fallback={
+        <div className="p-6">
+          <LoadingSkeleton />
+        </div>
+      }
+    >
+      <DashboardPage />
+    </Suspense>
+  </UserProvider>
+);
 
 /**
  * Central route definitions.
  *
- * Story owners: add your routes to the `children` array below, keeping them
- * grouped by feature (auth routes together, dashboard routes together, etc.)
- * and using lazy imports for page components.
+ * The shell layout (side navigation + main content area) wraps every page so
+ * teammates only need to add their feature route under `children` — the nav
+ * is provided automatically.
  */
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: (
-      <div className="flex min-h-screen items-center justify-center bg-bg-body text-text-primary">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold">StateTrack</h1>
-          <p className="mt-2 text-sm text-text-secondary">
-            Scaffold is live. Story owners: add your routes in{' '}
-            <code className="text-accent-light">src/routes.tsx</code>.
-          </p>
-        </div>
-      </div>
-    ),
+    element: <AppShell />,
+    children: [
+      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { path: 'dashboard', element: <DashboardLanding /> },
+      { path: 'dashboard/:userId', element: dashboardRouteElement },
+      { path: 'work-day-entry', element: <ComingSoonPage feature="Work Day Entry" /> },
+      { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
+      { path: 'alerts', element: <ComingSoonPage feature="Alerts & Notifications" /> },
+    ],
   },
 ]);

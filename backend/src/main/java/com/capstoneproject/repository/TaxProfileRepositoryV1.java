@@ -12,4 +12,11 @@ import java.util.UUID;
 public interface TaxProfileRepositoryV1 extends JpaRepository<TaxProfile, UUID> {
     boolean existsByUserAndTaxYear(User user, int taxYear);
     Optional<TaxProfile> findByUserAndTaxYear(User user, int taxYear);
+
+    // Finds the user's most recent profile strictly before the given tax year.
+    // Used by carry-forward to clone the user's last known profile into a new
+    // year on demand. May skip non-contiguous years (e.g. user registers in
+    // 2025, returns in 2027 — this returns the 2025 row).
+    Optional<TaxProfile> findFirstByUserAndTaxYearLessThanOrderByTaxYearDesc(
+            User user, int taxYear);
 }

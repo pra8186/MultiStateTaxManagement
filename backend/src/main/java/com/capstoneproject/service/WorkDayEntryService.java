@@ -5,27 +5,32 @@ import com.capstoneproject.dto.ValidationResponse;
 import com.capstoneproject.dto.WorkDayEntryResponse;
 import com.capstoneproject.entity.State;
 import com.capstoneproject.entity.TaxProfile;
+import com.capstoneproject.entity.User;
 import com.capstoneproject.entity.WorkDayEntry;
 import com.capstoneproject.entity.WorkType;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
+import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.repository.WorkDayEntryRepositoryV1;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 @Service
 public class WorkDayEntryService {
 
-    private static final Logger LOGGER = Logger.getLogger(WorkDayEntryService.class.getName());
+    private static final Logger log = LoggerFactory.getLogger(WorkDayEntryService.class);
 
     private static final int MAX_DISTINCT_STATES = 10;
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -33,18 +38,37 @@ public class WorkDayEntryService {
     private final WorkDayEntryRepositoryV1 workDayEntryRepository;
     private final TaxProfileRepositoryV1 taxProfileRepository;
     private final StateRepository stateRepository;
+    private final UserRepository userRepository;
+    private final TaxProfileService taxProfileService;
+    private final Clock clock;
 
     public WorkDayEntryService(WorkDayEntryRepositoryV1 workDayEntryRepository,
                                TaxProfileRepositoryV1 taxProfileRepository,
-                               StateRepository stateRepository) {
+                               StateRepository stateRepository,
+                               UserRepository userRepository,
+                               TaxProfileService taxProfileService,
+                               ObjectProvider<Clock> clockProvider) {
         this.workDayEntryRepository = workDayEntryRepository;
         this.taxProfileRepository = taxProfileRepository;
         this.stateRepository = stateRepository;
+        this.userRepository = userRepository;
+        this.taxProfileService = taxProfileService;
+        Objects.requireNonNull(clockProvider, "clockProvider must not be null");
+        this.clock = clockProvider.getIfAvailable(() -> Clock.systemDefaultZone());
     }
 
-    @Transactional(readOnly = true)
-    public ValidationResponse validateWorkDayEntry(CreateWorkDayEntryRequest request) {
-        runFullValidation(request);
+    // Not @Transactional(readOnly = true) — carry-forward may insert a new
+    // tax_profiles row, so the transaction must be writable.
+    @Transactional
+    public ValidationResponse validateWorkDayEntry(UUID userId, String startDateStr, String endDateStr) {
+        validateUserId(userId);
+        User user = lookupUser(userId);
+
+        DateRange range = parseAndValidateDateRange(startDateStr, endDateStr);
+
+        TaxProfile taxProfile = taxProfileService.getOrCarryForward(user, range.start.getYear());
+        validateNoOverlappingDateRange(taxProfile, range.start, range.end);
+
         return new ValidationResponse(
                 "Validation successful. Work day entry is ready to be created.", true);
     }
@@ -59,8 +83,7 @@ public class WorkDayEntryService {
                 validated.income, validated.workType);
         workDayEntryRepository.save(entry);
 
-        LOGGER.log(Level.INFO, "Work day entry created successfully for profile: {0}",
-                request.getProfileId());
+        log.info("Work day entry created successfully for profile: {}", request.getProfileId());
 
         return new WorkDayEntryResponse("Work day entry registered successfully!");
     }
@@ -68,8 +91,6 @@ public class WorkDayEntryService {
     private ValidatedWorkDayEntry runFullValidation(CreateWorkDayEntryRequest request) {
         UUID profileId = request.getProfileId();
         String homeStateName = request.getHomeState();
-        String startDateStr = request.getStartDate();
-        String endDateStr = request.getEndDate();
         BigDecimal income = request.getIncome();
         String workTypeStr = request.getWorkType();
 
@@ -81,20 +102,50 @@ public class WorkDayEntryService {
 
         validateMaxStates(taxProfile, state);
 
-        validateStartDate(startDateStr);
-        LocalDate startDate = parseDate(startDateStr, "Start date");
-
-        validateEndDate(endDateStr);
-        LocalDate endDate = parseDate(endDateStr, "End date");
-
-        validateDateRange(startDate, endDate);
-        validateNoOverlappingDateRange(taxProfile, startDate, endDate);
+        DateRange range = parseAndValidateDateRange(request.getStartDate(), request.getEndDate());
+        validateDatesMatchProfileYear(taxProfile, range.start, range.end);
+        validateNoOverlappingDateRange(taxProfile, range.start, range.end);
 
         validateIncome(income);
         validateWorkType(workTypeStr);
 
         WorkType workType = WorkType.valueOf(workTypeStr.trim().toUpperCase());
-        return new ValidatedWorkDayEntry(taxProfile, state, startDate, endDate, income, workType);
+        return new ValidatedWorkDayEntry(taxProfile, state, range.start, range.end, income, workType);
+    }
+
+    // Shared by validate and create paths. Parses the YYYY-MM-DD strings,
+    // ensures end >= start, and rejects ranges that span more than one tax
+    // year (tax periods don't overlap years; the user must split the entry).
+    private DateRange parseAndValidateDateRange(String startDateStr, String endDateStr) {
+        validateStartDate(startDateStr);
+        LocalDate start = parseDate(startDateStr, "Start date");
+
+        validateEndDate(endDateStr);
+        LocalDate end = parseDate(endDateStr, "End date");
+
+        validateDateRange(start, end);
+        validateSingleYearRange(start, end);
+        validateNotPastYear(start);
+
+        return new DateRange(start, end);
+    }
+
+    private void validateNotPastYear(LocalDate startDate) {
+        int currentYear = LocalDate.now(clock).getYear();
+        if (startDate.getYear() < currentYear) {
+            throw new ValidationException(
+                    "Work day entries for past years are not allowed. Please enter dates for the current year or later.");
+        }
+    }
+
+    private static final class DateRange {
+        final LocalDate start;
+        final LocalDate end;
+
+        DateRange(LocalDate start, LocalDate end) {
+            this.start = start;
+            this.end = end;
+        }
     }
 
     private static final class ValidatedWorkDayEntry {
@@ -114,6 +165,17 @@ public class WorkDayEntryService {
             this.income = income;
             this.workType = workType;
         }
+    }
+
+    private void validateUserId(UUID userId) {
+        if (userId == null) {
+            throw new ValidationException("User ID is required.");
+        }
+    }
+
+    private User lookupUser(UUID userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ValidationException("User not found for ID: " + userId));
     }
 
     private void validateProfileId(UUID profileId) {
@@ -187,6 +249,25 @@ public class WorkDayEntryService {
     private void validateDateRange(LocalDate startDate, LocalDate endDate) {
         if (endDate.isBefore(startDate)) {
             throw new ValidationException("End date must be on or after start date.");
+        }
+    }
+
+    private void validateSingleYearRange(LocalDate startDate, LocalDate endDate) {
+        if (startDate.getYear() != endDate.getYear()) {
+            throw new ValidationException(
+                    "Work day entry cannot span multiple tax years. Please split into separate entries: "
+                            + "one ending " + startDate.getYear() + "-12-31 and one starting "
+                            + endDate.getYear() + "-01-01.");
+        }
+    }
+
+    private void validateDatesMatchProfileYear(TaxProfile taxProfile,
+                                                LocalDate startDate, LocalDate endDate) {
+        int profileYear = taxProfile.getTaxYear();
+        if (startDate.getYear() != profileYear || endDate.getYear() != profileYear) {
+            throw new ValidationException(
+                    "Work day entry dates must fall within the profile's tax year ("
+                            + profileYear + ").");
         }
     }
 

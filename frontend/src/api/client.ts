@@ -1,5 +1,12 @@
 import axios from 'axios';
 
+// Components and hooks should not import axios directly (per repo rules) — use
+// this helper to inspect HTTP status. Centralizing here keeps the axios surface
+// confined to src/api/.
+export function isHttpStatus(error: unknown, status: number): boolean {
+  return axios.isAxiosError(error) && error.response?.status === status;
+}
+
 /**
  * Shared axios instance for all backend API calls.
  *

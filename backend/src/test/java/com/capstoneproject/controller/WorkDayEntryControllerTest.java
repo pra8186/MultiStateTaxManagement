@@ -14,14 +14,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,7 +37,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(WorkDayEntryControllerTest.SupportBeans.class)
 class WorkDayEntryControllerTest {
+
+    @TestConfiguration
+    static class SupportBeans {
+        @Bean
+        @Primary
+        Clock workDayEntryControllerTestClock() {
+            // Pinned to 2024 so the existing 2024-based fixtures pass the new
+            // past-year rejection rule.
+            return Clock.fixed(Instant.parse("2024-01-01T00:00:00Z"), ZoneOffset.UTC);
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -49,6 +69,7 @@ class WorkDayEntryControllerTest {
     @Autowired
     private StateRepository stateRepository;
 
+    private UUID testUserId;
     private UUID testProfileId;
 
     @BeforeEach
@@ -61,11 +82,11 @@ class WorkDayEntryControllerTest {
         createTestUserAndProfile();
     }
 
-    // ========== POSITIVE TEST CASES ==========
+    // ========== CREATE — POSITIVE TEST CASES ==========
 
     @Test
     void shouldReturn201WhenWorkDayEntryCreatedSuccessfully() throws Exception {
-        Map<String, Object> request = buildRequestMap(
+        Map<String, Object> request = buildCreateMap(
                 testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
@@ -76,11 +97,11 @@ class WorkDayEntryControllerTest {
                 .andExpect(jsonPath("$.message").value("Work day entry registered successfully!"));
     }
 
-    // ========== NEGATIVE TEST CASES ==========
+    // ========== CREATE — NEGATIVE TEST CASES ==========
 
     @Test
     void shouldReturn400ForInvalidStateName() throws Exception {
-        Map<String, Object> request = buildRequestMap(
+        Map<String, Object> request = buildCreateMap(
                 testProfileId.toString(), "Narnia", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
@@ -97,7 +118,7 @@ class WorkDayEntryControllerTest {
 
     @Test
     void shouldReturn400ForMissingProfileId() throws Exception {
-        Map<String, Object> request = buildRequestMap(
+        Map<String, Object> request = buildCreateMap(
                 null, "California", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
@@ -111,7 +132,7 @@ class WorkDayEntryControllerTest {
 
     @Test
     void shouldReturn400ForNegativeIncome() throws Exception {
-        Map<String, Object> request = buildRequestMap(
+        Map<String, Object> request = buildCreateMap(
                 testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
                 -500.00, "REMOTE");
 
@@ -125,7 +146,7 @@ class WorkDayEntryControllerTest {
 
     @Test
     void shouldReturn400ForInvalidWorkType() throws Exception {
-        Map<String, Object> request = buildRequestMap(
+        Map<String, Object> request = buildCreateMap(
                 testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
                 75000.00, "INVALID");
 
@@ -138,17 +159,14 @@ class WorkDayEntryControllerTest {
                         "Invalid work type: INVALID. Valid values are: REMOTE, ONSITE, CONFERENCE, RELOCATION."));
     }
 
-    // ========== VALIDATE ENDPOINT TEST CASES ==========
+    // ========== VALIDATE — GET with userId + startDate + endDate query params ==========
 
     @Test
-    void shouldReturn200WhenValidateEndpointReceivesValidEntry() throws Exception {
-        Map<String, Object> request = buildRequestMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
-                75000.00, "REMOTE");
-
-        mockMvc.perform(post("/api/v1/workdayentry/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+    void shouldReturn200WhenValidateEndpointReceivesValidRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/workdayentry/validate")
+                        .param("userId", testUserId.toString())
+                        .param("startDate", "2024-01-15")
+                        .param("endDate", "2024-06-30"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.valid").value(true))
                 .andExpect(jsonPath("$.message").value(
@@ -157,7 +175,7 @@ class WorkDayEntryControllerTest {
 
     @Test
     void shouldReturn400FromValidateEndpointForOverlappingDateRange() throws Exception {
-        Map<String, Object> seed = buildRequestMap(
+        Map<String, Object> seed = buildCreateMap(
                 testProfileId.toString(), "California", "2024-01-01", "2024-03-31",
                 30000.00, "REMOTE");
         mockMvc.perform(post("/api/v1/workdayentry")
@@ -165,13 +183,10 @@ class WorkDayEntryControllerTest {
                         .content(objectMapper.writeValueAsString(seed)))
                 .andExpect(status().isCreated());
 
-        Map<String, Object> overlapping = buildRequestMap(
-                testProfileId.toString(), "New York", "2024-02-15", "2024-04-15",
-                25000.00, "ONSITE");
-
-        mockMvc.perform(post("/api/v1/workdayentry/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(overlapping)))
+        mockMvc.perform(get("/api/v1/workdayentry/validate")
+                        .param("userId", testUserId.toString())
+                        .param("startDate", "2024-02-15")
+                        .param("endDate", "2024-04-15"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"))
                 .andExpect(jsonPath("$.message",
@@ -179,29 +194,36 @@ class WorkDayEntryControllerTest {
     }
 
     @Test
-    void shouldReturn400FromValidateEndpointForInvalidState() throws Exception {
-        Map<String, Object> request = buildRequestMap(
-                testProfileId.toString(), "Narnia", "2024-01-15", "2024-06-30",
-                75000.00, "REMOTE");
-
-        mockMvc.perform(post("/api/v1/workdayentry/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+    void shouldReturn400FromValidateEndpointForMissingUserId() throws Exception {
+        // userId is a required @RequestParam — Spring throws MissingServletRequestParameterException,
+        // which GlobalExceptionHandler maps to a 400 with the standard validation error shape.
+        mockMvc.perform(get("/api/v1/workdayentry/validate")
+                        .param("startDate", "2024-01-15")
+                        .param("endDate", "2024-06-30"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"))
                 .andExpect(jsonPath("$.message",
-                        org.hamcrest.Matchers.containsString("Invalid state: Narnia")));
+                        org.hamcrest.Matchers.containsString("userId")));
+    }
+
+    @Test
+    void shouldReturn400FromValidateEndpointForEndDateBeforeStartDate() throws Exception {
+        mockMvc.perform(get("/api/v1/workdayentry/validate")
+                        .param("userId", testUserId.toString())
+                        .param("startDate", "2024-06-30")
+                        .param("endDate", "2024-01-15"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Validation Error"))
+                .andExpect(jsonPath("$.message",
+                        org.hamcrest.Matchers.containsString("End date must be on or after start date")));
     }
 
     @Test
     void validateEndpointShouldNotPersistEntry() throws Exception {
-        Map<String, Object> request = buildRequestMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
-                75000.00, "REMOTE");
-
-        mockMvc.perform(post("/api/v1/workdayentry/validate")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+        mockMvc.perform(get("/api/v1/workdayentry/validate")
+                        .param("userId", testUserId.toString())
+                        .param("startDate", "2024-01-15")
+                        .param("endDate", "2024-06-30"))
                 .andExpect(status().isOk());
 
         long count = workDayEntryRepository.findByTaxProfile(
@@ -211,9 +233,9 @@ class WorkDayEntryControllerTest {
 
     // ========== HELPER METHODS ==========
 
-    private Map<String, Object> buildRequestMap(String profileId, String homeState,
-                                                 String startDate, String endDate,
-                                                 Double income, String workType) {
+    private Map<String, Object> buildCreateMap(String profileId, String homeState,
+                                                String startDate, String endDate,
+                                                Double income, String workType) {
         Map<String, Object> map = new HashMap<>();
         map.put("profileId", profileId);
         map.put("homeState", homeState);
@@ -232,6 +254,7 @@ class WorkDayEntryControllerTest {
         TaxProfile taxProfile = new TaxProfile(user, california, 2024, FilingStatus.SINGLE);
         taxProfile = taxProfileRepository.save(taxProfile);
 
+        testUserId = user.getUserId();
         testProfileId = taxProfile.getProfileId();
     }
 
