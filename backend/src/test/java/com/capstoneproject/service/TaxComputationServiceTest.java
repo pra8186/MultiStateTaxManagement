@@ -24,6 +24,8 @@ import com.capstoneproject.repository.StateStandardDeductionRepository;
 import com.capstoneproject.repository.StateTaxBracketRepository;
 import com.capstoneproject.repository.StateTaxRuleRepository;
 import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
+import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.repository.WorkDayEntryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,6 +71,12 @@ class TaxComputationServiceTest {
     @Mock
     private ReciprocityAgreementRepository reciprocityRepo;
 
+    @Mock
+    private TaxProfileRepositoryV1 taxProfileRepoV1;
+
+    @Mock
+    private UserRepository userRepository;
+
     private TaxComputationService service;
 
     private State stateVA;
@@ -82,8 +90,9 @@ class TaxComputationServiceTest {
     @BeforeEach
     void setUp() {
         service = new TaxComputationService(
-                taxProfileRepo, workDayEntryRepo, federalBracketRepo,
-                stateBracketRepo, stateTaxRuleRepo, deductionRepo, reciprocityRepo);
+                taxProfileRepo, taxProfileRepoV1, userRepository, workDayEntryRepo,
+                federalBracketRepo, stateBracketRepo, stateTaxRuleRepo, deductionRepo,
+                reciprocityRepo);
 
         stateVA = new State("VA", "Virginia");
         stateMD = new State("MD", "Maryland");

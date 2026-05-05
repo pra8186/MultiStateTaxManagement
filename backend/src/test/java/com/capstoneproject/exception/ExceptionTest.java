@@ -2,6 +2,7 @@ package com.capstoneproject.exception;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,7 +18,7 @@ class ExceptionTest {
         UUID profileId = UUID.randomUUID();
         TaxProfileNotFoundException ex = new TaxProfileNotFoundException(profileId);
 
-        assertEquals(profileId, ex.getProfileId());
+        assertEquals(Optional.of(profileId), ex.getProfileId());
     }
 
     @Test
@@ -34,7 +35,7 @@ class ExceptionTest {
         RuntimeException cause = new RuntimeException("original");
         TaxProfileNotFoundException ex = new TaxProfileNotFoundException(profileId, cause);
 
-        assertEquals(profileId, ex.getProfileId());
+        assertEquals(Optional.of(profileId), ex.getProfileId());
         assertSame(cause, ex.getCause());
     }
 

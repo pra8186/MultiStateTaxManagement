@@ -4,9 +4,12 @@ import com.capstoneproject.dto.StateTaxRateThresholdRow;
 import com.capstoneproject.dto.UserTaxOverviewResponse;
 import com.capstoneproject.dto.UserTaxOverviewSummaryRow;
 import com.capstoneproject.exception.DataNotFoundException;
+import com.capstoneproject.filter.JwtAuthenticationFilter;
 import com.capstoneproject.service.UserTaxOverviewDisplayService;
+import com.capstoneproject.util.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -21,6 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserTaxOverviewController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class UserTaxOverviewControllerTest {
 
     @Autowired
@@ -28,6 +32,12 @@ class UserTaxOverviewControllerTest {
 
     @MockitoBean
     private UserTaxOverviewDisplayService service;
+
+    @MockitoBean
+    private JwtUtil jwtUtil;
+
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Test
     void test_getUserTaxOverview_returns_200_with_body() throws Exception {
