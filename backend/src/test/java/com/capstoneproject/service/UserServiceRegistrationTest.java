@@ -48,7 +48,7 @@ class UserServiceRegistrationTest {
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository, ssnEncryptionUtil);
+        userService = new UserService(userRepository, passwordEncoder, ssnEncryptionUtil);
     }
 
     @Test

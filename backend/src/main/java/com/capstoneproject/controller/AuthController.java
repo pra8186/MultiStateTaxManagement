@@ -9,6 +9,7 @@ import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.AuthenticationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.service.AuthService;
+import com.capstoneproject.service.TaxProfileService;
 import com.capstoneproject.service.UserService;
 import com.capstoneproject.util.JwtUtil;
 import jakarta.servlet.http.HttpServletResponse;
@@ -42,17 +43,20 @@ public class AuthController {
 
     private final AuthService authService;
     private final UserService userService;
+    private final TaxProfileService taxProfileService;
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
     private final boolean secureCookies;
 
     public AuthController(AuthService authService,
                           UserService userService,
+                          TaxProfileService taxProfileService,
                           JwtUtil jwtUtil,
                           UserRepository userRepository,
                           @Value("${app.cookie.secure:false}") boolean secureCookies) {
         this.authService = authService;
         this.userService = userService;
+        this.taxProfileService = taxProfileService;
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
         this.secureCookies = secureCookies;
@@ -137,11 +141,13 @@ public class AuthController {
     }
 
     private AuthResponse toAuthResponse(User user) {
+        boolean hasTaxProfile = taxProfileService.userHasAnyProfile(user.getUserId());
         return new AuthResponse(
                 user.getUserId(),
                 user.getEmail(),
                 user.getFirstName(),
-                user.getLastName()
+                user.getLastName(),
+                hasTaxProfile
         );
     }
 }

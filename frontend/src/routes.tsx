@@ -10,6 +10,7 @@ import { ComingSoonPage } from '@/features/comingSoon/ComingSoonPage';
 import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
 import { LoginPage } from '@/pages/LoginPage';
 import { SignupPage } from '@/features/auth/pages/SignupPage';
+import { TaxProfilePage } from '@/features/taxProfile/pages/TaxProfilePage';
 
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
@@ -46,6 +47,7 @@ export const router = createBrowserRouter([
           { index: true, element: <Navigate to="/dashboard" replace /> },
           { path: 'dashboard', element: <DashboardLanding /> },
           { path: 'dashboard/:profileId', element: dashboardRouteElement },
+          { path: 'tax-profile', element: <TaxProfilePage /> },
           { path: 'work-day-entry', element: <ComingSoonPage feature="Work Day Entry" /> },
           { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
           { path: 'alerts', element: <ComingSoonPage feature="Alerts & Notifications" /> },

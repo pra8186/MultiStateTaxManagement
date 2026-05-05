@@ -1,22 +1,29 @@
 package com.capstoneproject.controller;
 
 import com.capstoneproject.entity.State;
+import com.capstoneproject.entity.User;
 import com.capstoneproject.repository.StateRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -271,6 +278,164 @@ class TaxProfileControllerTest {
                 .andExpect(jsonPath("$.error").value("Validation Error"))
                 .andExpect(jsonPath("$.message").value(
                         "SSN must be exactly 9 digits with no letters or special characters."));
+    }
+
+    // ========== NEW: states / me/latest / POST me ==========
+
+    @AfterEach
+    void clearSecurity() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private User createAuthenticatedUser(String email) {
+        User user = userRepository.save(new User(
+                email, "$2a$10$hashed", "Test", "User", "ENC_" + email));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(user.getUserId(), null, Collections.emptyList()));
+        return user;
+    }
+
+    @Test
+    void listStates_returnsAllStatesSortedByName() throws Exception {
+        createAuthenticatedUser("listStates@example.com");
+
+        mockMvc.perform(get("/api/v1/profiles/states"))
+                .andExpect(status().isOk())
+                // Seeded: California, Connecticut, Florida, Massachusetts, New Jersey, New York, Texas
+                .andExpect(jsonPath("$[0].stateName").value("California"))
+                .andExpect(jsonPath("$[0].stateCode").value("CA"))
+                .andExpect(jsonPath("$[1].stateName").value("Connecticut"))
+                .andExpect(jsonPath("$[6].stateName").value("Texas"));
+    }
+
+    @Test
+    void getMyLatestProfile_userHasNoProfile_returns404() throws Exception {
+        createAuthenticatedUser("noprofile@example.com");
+
+        mockMvc.perform(get("/api/v1/profiles/me/latest"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getMyLatestProfile_userHasProfile_returns200WithProfile() throws Exception {
+        User user = createAuthenticatedUser("hasprofile@example.com");
+
+        Map<String, Object> create = new HashMap<>();
+        create.put("homeStateCode", "CA");
+        create.put("filingStatus", "SINGLE");
+        create.put("dependentCount", 0);
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(create)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/profiles/me/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.homeStateCode").value("CA"))
+                .andExpect(jsonPath("$.filingStatus").value("SINGLE"))
+                .andExpect(jsonPath("$.userId").value(user.getUserId().toString()));
+    }
+
+    @Test
+    void createMyProfile_validRequest_returns201WithCreatedProfile() throws Exception {
+        createAuthenticatedUser("validCreate@example.com");
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "NY");
+        body.put("filingStatus", "MFJ");
+        body.put("dependentCount", 2);
+
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.homeStateCode").value("NY"))
+                .andExpect(jsonPath("$.homeStateName").value("New York"))
+                .andExpect(jsonPath("$.filingStatus").value("MFJ"))
+                .andExpect(jsonPath("$.dependentCount").value(2))
+                .andExpect(jsonPath("$.taxYear").value(java.time.Year.now().getValue()));
+    }
+
+    @Test
+    void createMyProfile_invalidStateCode_returns400() throws Exception {
+        createAuthenticatedUser("invalidState@example.com");
+
+        // Pattern requires [A-Z]{2}, so a 3-char input fails validation at the controller boundary.
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "ZZZ");
+        body.put("filingStatus", "SINGLE");
+        body.put("dependentCount", 0);
+
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createMyProfile_invalidFilingStatus_returns400() throws Exception {
+        createAuthenticatedUser("invalidFiling@example.com");
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "CA");
+        body.put("filingStatus", "WIDOW");
+        body.put("dependentCount", 0);
+
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createMyProfile_negativeDependentCount_returns400() throws Exception {
+        createAuthenticatedUser("negDep@example.com");
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "CA");
+        body.put("filingStatus", "SINGLE");
+        body.put("dependentCount", -1);
+
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createMyProfile_userAlreadyHasProfileForYear_returns409() throws Exception {
+        createAuthenticatedUser("dupYear409@example.com");
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "CA");
+        body.put("filingStatus", "SINGLE");
+        body.put("dependentCount", 0);
+
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated());
+
+        // Same user, same current year — collides with the (user_id, tax_year) unique constraint.
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("Duplicate Profile"));
+    }
+
+    @Test
+    void createMyProfile_unauthenticated_returns401() throws Exception {
+        // No SecurityContextHolder principal set.
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "CA");
+        body.put("filingStatus", "SINGLE");
+        body.put("dependentCount", 0);
+
+        mockMvc.perform(post("/api/v1/profiles/me")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isUnauthorized());
     }
 
     // ========== HELPER METHODS ==========

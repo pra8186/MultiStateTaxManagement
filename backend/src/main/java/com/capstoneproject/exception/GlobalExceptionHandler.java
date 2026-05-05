@@ -77,6 +77,14 @@ public class GlobalExceptionHandler {
                         "Duplicate SSN", ex.getMessage()));
     }
 
+    @ExceptionHandler(DuplicateProfileException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateProfile(DuplicateProfileException ex) {
+        logger.warn("Duplicate tax profile: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(),
+                        "Duplicate Profile", ex.getMessage()));
+    }
+
     @ExceptionHandler(TaxProfileNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleProfileNotFound(TaxProfileNotFoundException ex) {
         logger.warn("Profile not found: {}", ex.getMessage());
