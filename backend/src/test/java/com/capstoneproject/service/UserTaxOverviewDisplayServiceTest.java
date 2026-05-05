@@ -180,11 +180,13 @@ class UserTaxOverviewDisplayServiceTest {
 
     @Test
     void test_displayUserTaxOverview_no_work_entries_shows_empty_work_states() {
-        State tx = new State("TX", "Texas");
-        entityManager.persist(tx);
+        // Reuse an existing state row from @BeforeEach (e.g. VA). Do not insert Texas (TX) here:
+        // TX is also inserted by other tests that share the same H2 URL `jdbc:h2:mem:springtestdb`
+        // and may commit, which causes duplicate PK on `states.state_code` for 'TX' at flush().
+        State homeState = entityManager.find(State.class, "VA");
         User emptyUser = new User("emptywork@example.com", "hash", "Pat", "Lee", "ssn-empty-work-1");
         entityManager.persist(emptyUser);
-        TaxProfile profileNoEntries = new TaxProfile(emptyUser, tx, 2025, FilingStatus.SINGLE);
+        TaxProfile profileNoEntries = new TaxProfile(emptyUser, homeState, 2025, FilingStatus.SINGLE);
         entityManager.persist(profileNoEntries);
         entityManager.flush();
         entityManager.clear();
