@@ -18,13 +18,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -34,6 +38,7 @@ public class WorkDayEntryService {
 
     private static final int MAX_DISTINCT_STATES = 10;
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final int INCOME_SCALE = 2;
 
     private final WorkDayEntryRepositoryV1 workDayEntryRepository;
     private final TaxProfileRepositoryV1 taxProfileRepository;
@@ -57,17 +62,23 @@ public class WorkDayEntryService {
         this.clock = clockProvider.getIfAvailable(() -> Clock.systemDefaultZone());
     }
 
-    // Not @Transactional(readOnly = true) — carry-forward may insert a new
-    // tax_profiles row, so the transaction must be writable.
-    @Transactional
+    // Validate is read-only: parses dates, checks overlap against any existing
+    // profiles for the user. It does NOT carry-forward — that's a write and
+    // belongs in createWorkDayEntry.
+    @Transactional(readOnly = true)
     public ValidationResponse validateWorkDayEntry(UUID userId, String startDateStr, String endDateStr) {
         validateUserId(userId);
         User user = lookupUser(userId);
 
         DateRange range = parseAndValidateDateRange(startDateStr, endDateStr);
 
-        TaxProfile taxProfile = taxProfileService.getOrCarryForward(user, range.start.getYear());
-        validateNoOverlappingDateRange(taxProfile, range.start, range.end);
+        // Overlap check runs against whatever profiles already exist for the
+        // affected years. If a profile doesn't exist yet, there can't be an
+        // overlapping entry under it — skip silently.
+        checkOverlapForExistingProfile(user, range.start.getYear(), range.start, range.end);
+        if (range.start.getYear() != range.end.getYear()) {
+            checkOverlapForExistingProfile(user, range.end.getYear(), range.start, range.end);
+        }
 
         return new ValidationResponse(
                 "Validation successful. Work day entry is ready to be created.", true);
@@ -75,47 +86,105 @@ public class WorkDayEntryService {
 
     @Transactional
     public WorkDayEntryResponse createWorkDayEntry(CreateWorkDayEntryRequest request) {
-        ValidatedWorkDayEntry validated = runFullValidation(request);
+        UUID userId = request.getUserId();
+        validateUserId(userId);
+        User user = lookupUser(userId);
 
-        WorkDayEntry entry = new WorkDayEntry(
-                validated.taxProfile, validated.state,
-                validated.startDate, validated.endDate,
-                validated.income, validated.workType);
-        workDayEntryRepository.save(entry);
+        DateRange range = parseAndValidateDateRange(request.getStartDate(), request.getEndDate());
 
-        log.info("Work day entry created successfully for profile: {}", request.getProfileId());
+        validateStateName(request.getHomeState());
+        State state = lookupState(request.getHomeState());
 
+        validateIncome(request.getIncome());
+        validateWorkType(request.getWorkType());
+        WorkType workType = WorkType.valueOf(request.getWorkType().trim().toUpperCase());
+
+        if (range.start.getYear() == range.end.getYear()) {
+            saveSingleEntry(user, state, range.start, range.end,
+                    request.getIncome(), workType, /*isCrossYearSecondHalf*/ false);
+        } else {
+            saveCrossYearEntry(user, state, range, request.getIncome(), workType);
+        }
+
+        log.info("Work day entry created successfully for user: {}", userId);
         return new WorkDayEntryResponse("Work day entry registered successfully!");
     }
 
-    private ValidatedWorkDayEntry runFullValidation(CreateWorkDayEntryRequest request) {
-        UUID profileId = request.getProfileId();
-        String homeStateName = request.getHomeState();
-        BigDecimal income = request.getIncome();
-        String workTypeStr = request.getWorkType();
+    private void saveCrossYearEntry(User user, State state, DateRange range,
+                                     BigDecimal totalIncome, WorkType workType) {
+        // Split: [start..Dec31] under start-year profile, [Jan1..end] under end-year profile.
+        LocalDate firstHalfEnd = LocalDate.of(range.start.getYear(), 12, 31);
+        LocalDate secondHalfStart = LocalDate.of(range.end.getYear(), 1, 1);
 
-        validateProfileId(profileId);
-        TaxProfile taxProfile = lookupTaxProfile(profileId);
+        long firstHalfDays = ChronoUnit.DAYS.between(range.start, firstHalfEnd) + 1;
+        long totalDays = ChronoUnit.DAYS.between(range.start, range.end) + 1;
 
-        validateStateName(homeStateName);
-        State state = lookupState(homeStateName);
+        BigDecimal firstHalfIncome = totalIncome
+                .multiply(BigDecimal.valueOf(firstHalfDays))
+                .divide(BigDecimal.valueOf(totalDays), INCOME_SCALE, RoundingMode.HALF_UP);
+        BigDecimal secondHalfIncome = totalIncome.setScale(INCOME_SCALE, RoundingMode.HALF_UP)
+                .subtract(firstHalfIncome);
 
-        validateMaxStates(taxProfile, state);
-
-        DateRange range = parseAndValidateDateRange(request.getStartDate(), request.getEndDate());
-        validateDatesMatchProfileYear(taxProfile, range.start, range.end);
-        validateNoOverlappingDateRange(taxProfile, range.start, range.end);
-
-        validateIncome(income);
-        validateWorkType(workTypeStr);
-
-        WorkType workType = WorkType.valueOf(workTypeStr.trim().toUpperCase());
-        return new ValidatedWorkDayEntry(taxProfile, state, range.start, range.end, income, workType);
+        saveSingleEntry(user, state, range.start, firstHalfEnd,
+                firstHalfIncome, workType, /*isCrossYearSecondHalf*/ false);
+        saveSingleEntry(user, state, secondHalfStart, range.end,
+                secondHalfIncome, workType, /*isCrossYearSecondHalf*/ true);
     }
 
-    // Shared by validate and create paths. Parses the YYYY-MM-DD strings,
-    // ensures end >= start, and rejects ranges that span more than one tax
-    // year (tax periods don't overlap years; the user must split the entry).
+    private void saveSingleEntry(User user, State state,
+                                  LocalDate startDate, LocalDate endDate,
+                                  BigDecimal income, WorkType workType,
+                                  boolean isCrossYearSecondHalf) {
+        TaxProfile taxProfile = resolveTaxProfile(user, startDate, endDate, isCrossYearSecondHalf);
+
+        validateMaxStates(taxProfile, state);
+        validateDatesMatchProfileYear(taxProfile, startDate, endDate);
+        validateNoOverlappingDateRange(taxProfile, startDate, endDate);
+
+        WorkDayEntry entry = new WorkDayEntry(taxProfile, state, startDate, endDate, income, workType);
+        workDayEntryRepository.save(entry);
+    }
+
+    // Resolves the profile for an entry. Per Change 7, the lookup year is the
+    // entry's end-year. Per Change 8, when carry-forward would create a NEW
+    // future-year profile, gate it on the user having current-year entries —
+    // unless we're saving the second half of an internal cross-year split,
+    // which is allowed.
+    private TaxProfile resolveTaxProfile(User user, LocalDate startDate, LocalDate endDate,
+                                          boolean isCrossYearSecondHalf) {
+        int targetYear = endDate.getYear();
+        Optional<TaxProfile> existing = taxProfileRepository.findByUserAndTaxYear(user, targetYear);
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+
+        // No profile exists for the target year → carry-forward will create one.
+        // Apply the future-year gate before that write.
+        if (!isCrossYearSecondHalf) {
+            int currentYear = LocalDate.now(clock).getYear();
+            if (targetYear > currentYear) {
+                LocalDate yearStart = LocalDate.of(currentYear, 1, 1);
+                LocalDate yearEnd = LocalDate.of(currentYear, 12, 31);
+                boolean hasCurrentYearEntries =
+                        workDayEntryRepository.existsByUserAndYearRange(user, yearStart, yearEnd);
+                if (!hasCurrentYearEntries) {
+                    throw new ValidationException(
+                            "Please complete entries for the current year before adding future year entries.");
+                }
+            }
+        }
+
+        return taxProfileService.getOrCarryForward(user, targetYear);
+    }
+
+    private void checkOverlapForExistingProfile(User user, int year,
+                                                 LocalDate startDate, LocalDate endDate) {
+        taxProfileRepository.findByUserAndTaxYear(user, year)
+                .ifPresent(profile -> validateNoOverlappingDateRange(profile, startDate, endDate));
+    }
+
+    // Parses YYYY-MM-DD strings and ensures end >= start. Cross-year ranges
+    // are now allowed — see saveCrossYearEntry for the splitting logic.
     private DateRange parseAndValidateDateRange(String startDateStr, String endDateStr) {
         validateStartDate(startDateStr);
         LocalDate start = parseDate(startDateStr, "Start date");
@@ -124,18 +193,8 @@ public class WorkDayEntryService {
         LocalDate end = parseDate(endDateStr, "End date");
 
         validateDateRange(start, end);
-        validateSingleYearRange(start, end);
-        validateNotPastYear(start);
 
         return new DateRange(start, end);
-    }
-
-    private void validateNotPastYear(LocalDate startDate) {
-        int currentYear = LocalDate.now(clock).getYear();
-        if (startDate.getYear() < currentYear) {
-            throw new ValidationException(
-                    "Work day entries for past years are not allowed. Please enter dates for the current year or later.");
-        }
     }
 
     private static final class DateRange {
@@ -148,25 +207,6 @@ public class WorkDayEntryService {
         }
     }
 
-    private static final class ValidatedWorkDayEntry {
-        final TaxProfile taxProfile;
-        final State state;
-        final LocalDate startDate;
-        final LocalDate endDate;
-        final BigDecimal income;
-        final WorkType workType;
-
-        ValidatedWorkDayEntry(TaxProfile taxProfile, State state, LocalDate startDate,
-                              LocalDate endDate, BigDecimal income, WorkType workType) {
-            this.taxProfile = taxProfile;
-            this.state = state;
-            this.startDate = startDate;
-            this.endDate = endDate;
-            this.income = income;
-            this.workType = workType;
-        }
-    }
-
     private void validateUserId(UUID userId) {
         if (userId == null) {
             throw new ValidationException("User ID is required.");
@@ -176,18 +216,6 @@ public class WorkDayEntryService {
     private User lookupUser(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new ValidationException("User not found for ID: " + userId));
-    }
-
-    private void validateProfileId(UUID profileId) {
-        if (profileId == null) {
-            throw new ValidationException("Profile ID is required.");
-        }
-    }
-
-    private TaxProfile lookupTaxProfile(UUID profileId) {
-        return taxProfileRepository.findById(profileId)
-                .orElseThrow(() -> new ValidationException(
-                        "Tax profile not found for ID: " + profileId));
     }
 
     private void validateStateName(String stateName) {
@@ -252,19 +280,13 @@ public class WorkDayEntryService {
         }
     }
 
-    private void validateSingleYearRange(LocalDate startDate, LocalDate endDate) {
-        if (startDate.getYear() != endDate.getYear()) {
-            throw new ValidationException(
-                    "Work day entry cannot span multiple tax years. Please split into separate entries: "
-                            + "one ending " + startDate.getYear() + "-12-31 and one starting "
-                            + endDate.getYear() + "-01-01.");
-        }
-    }
-
+    // Per Change 5: passes when at least one of (start, end) lies in the
+    // profile's tax year. Splitting in createWorkDayEntry guarantees this for
+    // single-year halves; this remains a defensive cross-check.
     private void validateDatesMatchProfileYear(TaxProfile taxProfile,
                                                 LocalDate startDate, LocalDate endDate) {
         int profileYear = taxProfile.getTaxYear();
-        if (startDate.getYear() != profileYear || endDate.getYear() != profileYear) {
+        if (startDate.getYear() != profileYear && endDate.getYear() != profileYear) {
             throw new ValidationException(
                     "Work day entry dates must fall within the profile's tax year ("
                             + profileYear + ").");

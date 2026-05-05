@@ -87,7 +87,7 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn201WhenWorkDayEntryCreatedSuccessfully() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "California", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
         mockMvc.perform(post("/api/v1/workdayentry")
@@ -102,7 +102,7 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn400ForInvalidStateName() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "Narnia", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "Narnia", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
         mockMvc.perform(post("/api/v1/workdayentry")
@@ -117,7 +117,7 @@ class WorkDayEntryControllerTest {
     }
 
     @Test
-    void shouldReturn400ForMissingProfileId() throws Exception {
+    void shouldReturn400ForMissingUserId() throws Exception {
         Map<String, Object> request = buildCreateMap(
                 null, "California", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
@@ -127,13 +127,13 @@ class WorkDayEntryControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"))
-                .andExpect(jsonPath("$.message").value("Profile ID is required."));
+                .andExpect(jsonPath("$.message").value("User ID is required."));
     }
 
     @Test
     void shouldReturn400ForNegativeIncome() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "California", "2024-01-15", "2024-06-30",
                 -500.00, "REMOTE");
 
         mockMvc.perform(post("/api/v1/workdayentry")
@@ -147,7 +147,7 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn400ForInvalidWorkType() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "California", "2024-01-15", "2024-06-30",
                 75000.00, "INVALID");
 
         mockMvc.perform(post("/api/v1/workdayentry")
@@ -176,7 +176,7 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn400FromValidateEndpointForOverlappingDateRange() throws Exception {
         Map<String, Object> seed = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-01", "2024-03-31",
+                testUserId.toString(), "California", "2024-01-01", "2024-03-31",
                 30000.00, "REMOTE");
         mockMvc.perform(post("/api/v1/workdayentry")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -233,11 +233,11 @@ class WorkDayEntryControllerTest {
 
     // ========== HELPER METHODS ==========
 
-    private Map<String, Object> buildCreateMap(String profileId, String homeState,
+    private Map<String, Object> buildCreateMap(String userId, String homeState,
                                                 String startDate, String endDate,
                                                 Double income, String workType) {
         Map<String, Object> map = new HashMap<>();
-        map.put("profileId", profileId);
+        map.put("userId", userId);
         map.put("homeState", homeState);
         map.put("startDate", startDate);
         map.put("endDate", endDate);

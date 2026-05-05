@@ -7,6 +7,7 @@ import com.capstoneproject.entity.FilingStatus;
 import com.capstoneproject.entity.State;
 import com.capstoneproject.entity.TaxProfile;
 import com.capstoneproject.entity.User;
+import com.capstoneproject.entity.WorkDayEntry;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
@@ -26,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -43,8 +45,9 @@ class WorkDayEntryServiceTest {
         @Bean
         @Primary
         Clock workDayEntryTestClock() {
-            // Pinned to 2024 so the existing 2024-based fixtures stay valid under
-            // the new past-year rejection rule. Production behavior is unchanged.
+            // Pinned to 2024 — matches the seeded 2024 profile and the bulk of
+            // existing date fixtures. Future-year-gate tests construct dates
+            // relative to this pinned year.
             return Clock.fixed(Instant.parse("2024-01-01T00:00:00Z"), ZoneOffset.UTC);
         }
     }
@@ -82,7 +85,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldCreateWorkDayEntrySuccessfullyWithAllFields() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-15", "2024-06-30",
+                testUserId, "California", "2024-01-15", "2024-06-30",
                 new BigDecimal("75000.00"), "REMOTE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -94,12 +97,12 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldCreateEntriesForDifferentStates() {
         CreateWorkDayEntryRequest requestCa = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-03-31",
+                testUserId, "California", "2024-01-01", "2024-03-31",
                 new BigDecimal("30000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(requestCa);
 
         CreateWorkDayEntryRequest requestNy = buildCreateRequest(
-                testProfileId, "New York", "2024-04-01", "2024-06-30",
+                testUserId, "New York", "2024-04-01", "2024-06-30",
                 new BigDecimal("35000.00"), "ONSITE");
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(requestNy);
 
@@ -112,7 +115,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldLookupStateCaseInsensitiveLowercase() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "california", "2024-01-01", "2024-06-30",
+                testUserId, "california", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -123,7 +126,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldLookupStateCaseInsensitiveUppercase() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "CALIFORNIA", "2024-01-01", "2024-06-30",
+                testUserId, "CALIFORNIA", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -134,7 +137,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldLookupStateCaseInsensitiveMixedCase() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-06-30",
+                testUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -145,7 +148,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldAllowIncomeOfExactlyZero() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-01-31",
+                testUserId, "California", "2024-01-01", "2024-01-31",
                 BigDecimal.ZERO, "CONFERENCE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -156,7 +159,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldAllowWorkTypeRemote() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-01-31",
+                testUserId, "California", "2024-01-01", "2024-01-31",
                 new BigDecimal("1000.00"), "REMOTE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -167,7 +170,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldAllowWorkTypeOnsite() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "New York", "2024-01-01", "2024-01-31",
+                testUserId, "New York", "2024-01-01", "2024-01-31",
                 new BigDecimal("1000.00"), "ONSITE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -178,7 +181,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldAllowWorkTypeConference() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "Texas", "2024-01-01", "2024-01-31",
+                testUserId, "Texas", "2024-01-01", "2024-01-31",
                 new BigDecimal("1000.00"), "CONFERENCE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -189,7 +192,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldAllowWorkTypeRelocation() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "Florida", "2024-01-01", "2024-01-31",
+                testUserId, "Florida", "2024-01-01", "2024-01-31",
                 new BigDecimal("1000.00"), "RELOCATION");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -200,7 +203,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldAllowEndDateSameAsStartDate() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-06-15", "2024-06-15",
+                testUserId, "California", "2024-06-15", "2024-06-15",
                 new BigDecimal("500.00"), "CONFERENCE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
@@ -211,7 +214,7 @@ class WorkDayEntryServiceTest {
     // ========== CREATE — NEGATIVE TEST CASES ==========
 
     @Test
-    void shouldRejectNullProfileId() {
+    void shouldRejectNullUserId() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
                 null, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
@@ -219,26 +222,26 @@ class WorkDayEntryServiceTest {
         ValidationException exception = assertThrows(ValidationException.class,
                 () -> workDayEntryService.createWorkDayEntry(request));
 
-        assertTrue(exception.getMessage().contains("Profile ID is required"));
+        assertTrue(exception.getMessage().contains("User ID is required"));
     }
 
     @Test
-    void shouldRejectNonExistentProfileId() {
-        UUID fakeProfileId = UUID.randomUUID();
+    void shouldRejectNonExistentUserId() {
+        UUID fakeUserId = UUID.randomUUID();
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                fakeProfileId, "California", "2024-01-01", "2024-06-30",
+                fakeUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
                 () -> workDayEntryService.createWorkDayEntry(request));
 
-        assertTrue(exception.getMessage().contains("Tax profile not found"));
+        assertTrue(exception.getMessage().contains("User not found"));
     }
 
     @Test
     void shouldRejectNullStateName() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, null, "2024-01-01", "2024-06-30",
+                testUserId, null, "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -250,7 +253,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectEmptyStateName() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "", "2024-01-01", "2024-06-30",
+                testUserId, "", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -262,7 +265,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectInvalidStateName() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "Narnia", "2024-01-01", "2024-06-30",
+                testUserId, "Narnia", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -287,13 +290,13 @@ class WorkDayEntryServiceTest {
         };
         for (int i = 0; i < stateNames.length; i++) {
             CreateWorkDayEntryRequest req = buildCreateRequest(
-                    testProfileId, stateNames[i], startDates[i], endDates[i],
+                    testUserId, stateNames[i], startDates[i], endDates[i],
                     new BigDecimal("1000.00"), "REMOTE");
             workDayEntryService.createWorkDayEntry(req);
         }
 
         CreateWorkDayEntryRequest eleventhRequest = buildCreateRequest(
-                testProfileId, "Georgia", "2024-11-01", "2024-11-28",
+                testUserId, "Georgia", "2024-11-01", "2024-11-28",
                 new BigDecimal("1000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -305,12 +308,12 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldAllowSameStateWithNonOverlappingDates() {
         CreateWorkDayEntryRequest first = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-02-29",
+                testUserId, "California", "2024-01-01", "2024-02-29",
                 new BigDecimal("20000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(first);
 
         CreateWorkDayEntryRequest second = buildCreateRequest(
-                testProfileId, "California", "2024-07-01", "2024-12-31",
+                testUserId, "California", "2024-07-01", "2024-12-31",
                 new BigDecimal("45000.00"), "ONSITE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(second);
@@ -323,12 +326,12 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectSameStateWithOverlappingDates() {
         CreateWorkDayEntryRequest first = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-03-31",
+                testUserId, "California", "2024-01-01", "2024-03-31",
                 new BigDecimal("30000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(first);
 
         CreateWorkDayEntryRequest overlapping = buildCreateRequest(
-                testProfileId, "California", "2024-02-01", "2024-04-30",
+                testUserId, "California", "2024-02-01", "2024-04-30",
                 new BigDecimal("25000.00"), "ONSITE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -342,12 +345,12 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectDifferentStateWithOverlappingDatesForSameProfile() {
         CreateWorkDayEntryRequest first = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-03-31",
+                testUserId, "California", "2024-01-01", "2024-03-31",
                 new BigDecimal("30000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(first);
 
         CreateWorkDayEntryRequest overlapping = buildCreateRequest(
-                testProfileId, "New York", "2024-02-01", "2024-04-30",
+                testUserId, "New York", "2024-02-01", "2024-04-30",
                 new BigDecimal("25000.00"), "ONSITE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -359,15 +362,15 @@ class WorkDayEntryServiceTest {
     }
 
     @Test
-    void shouldAllowSameDatesForDifferentProfiles() {
+    void shouldAllowSameDatesForDifferentUsers() {
         CreateWorkDayEntryRequest first = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-06-30",
+                testUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(first);
 
-        UUID secondProfileId = createAdditionalProfile("second@example.com");
+        UUID secondUserId = createAdditionalUserAndProfile("second@example.com");
         CreateWorkDayEntryRequest second = buildCreateRequest(
-                secondProfileId, "California", "2024-01-01", "2024-06-30",
+                secondUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("60000.00"), "ONSITE");
 
         WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(second);
@@ -376,14 +379,14 @@ class WorkDayEntryServiceTest {
     }
 
     @Test
-    void shouldRejectExactSameDateRangeForSameProfile() {
+    void shouldRejectExactSameDateRangeForSameUser() {
         CreateWorkDayEntryRequest first = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-06-30",
+                testUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(first);
 
         CreateWorkDayEntryRequest duplicate = buildCreateRequest(
-                testProfileId, "New York", "2024-01-01", "2024-06-30",
+                testUserId, "New York", "2024-01-01", "2024-06-30",
                 new BigDecimal("55000.00"), "ONSITE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -397,7 +400,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectNullStartDate() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", null, "2024-06-30",
+                testUserId, "California", null, "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -409,7 +412,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectInvalidStartDateFormat() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "01-15-2024", "2024-06-30",
+                testUserId, "California", "01-15-2024", "2024-06-30",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -421,7 +424,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectNullEndDate() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", null,
+                testUserId, "California", "2024-01-01", null,
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -433,7 +436,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectInvalidEndDateFormat() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "June 30 2024",
+                testUserId, "California", "2024-01-01", "June 30 2024",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -445,7 +448,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectEndDateBeforeStartDate() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-06-30", "2024-01-01",
+                testUserId, "California", "2024-06-30", "2024-01-01",
                 new BigDecimal("50000.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -457,7 +460,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectNullIncome() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-06-30",
+                testUserId, "California", "2024-01-01", "2024-06-30",
                 null, "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -469,7 +472,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectNegativeIncome() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-06-30",
+                testUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("-1.00"), "REMOTE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -481,7 +484,7 @@ class WorkDayEntryServiceTest {
     @Test
     void shouldRejectNullWorkType() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-06-30",
+                testUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), null);
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -491,44 +494,103 @@ class WorkDayEntryServiceTest {
     }
 
     @Test
-    void shouldRejectDatesOutsideProfileTaxYear() {
-        // testProfile is for tax year 2024. Submitting dates in 2025 should
-        // be rejected so entries can't be filed against a wrong-year profile.
-        CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2025-01-01", "2025-06-30",
-                new BigDecimal("50000.00"), "REMOTE");
-
-        ValidationException exception = assertThrows(ValidationException.class,
-                () -> workDayEntryService.createWorkDayEntry(request));
-
-        assertTrue(exception.getMessage().contains("must fall within the profile's tax year"));
-        assertTrue(exception.getMessage().contains("2024"));
-    }
-
-    @Test
-    void shouldRejectStartAndEndDateInDifferentYears() {
-        // Edge case: start in 2024, end in 2025. Multi-year ranges are rejected
-        // before the profile-year check fires; tax periods don't span years.
-        CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-12-15", "2025-01-15",
-                new BigDecimal("5000.00"), "REMOTE");
-
-        ValidationException exception = assertThrows(ValidationException.class,
-                () -> workDayEntryService.createWorkDayEntry(request));
-
-        assertTrue(exception.getMessage().contains("cannot span multiple tax years"));
-    }
-
-    @Test
     void shouldRejectInvalidWorkType() {
         CreateWorkDayEntryRequest request = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-06-30",
+                testUserId, "California", "2024-01-01", "2024-06-30",
                 new BigDecimal("50000.00"), "INVALID");
 
         ValidationException exception = assertThrows(ValidationException.class,
                 () -> workDayEntryService.createWorkDayEntry(request));
 
         assertTrue(exception.getMessage().contains("Invalid work type"));
+    }
+
+    // ========== CHANGE 8 — FUTURE-YEAR GATE ==========
+
+    @Test
+    void shouldRejectFutureYearEntryWhenUserHasNoCurrentYearEntries() {
+        // Clock pinned at 2024 → currentYear=2024. testUser has no 2024 entries.
+        // A standalone 2025 entry must be rejected by the future-year gate.
+        CreateWorkDayEntryRequest request = buildCreateRequest(
+                testUserId, "California", "2025-01-15", "2025-06-30",
+                new BigDecimal("50000.00"), "REMOTE");
+
+        ValidationException exception = assertThrows(ValidationException.class,
+                () -> workDayEntryService.createWorkDayEntry(request));
+
+        assertTrue(exception.getMessage().contains(
+                "Please complete entries for the current year before adding future year entries"));
+    }
+
+    @Test
+    void shouldAllowFutureYearEntryWhenUserHasCurrentYearEntries() {
+        // Seed a 2024 (current-year) entry first, then submit a 2025 entry.
+        CreateWorkDayEntryRequest seed = buildCreateRequest(
+                testUserId, "California", "2024-01-01", "2024-03-31",
+                new BigDecimal("30000.00"), "REMOTE");
+        workDayEntryService.createWorkDayEntry(seed);
+
+        CreateWorkDayEntryRequest future = buildCreateRequest(
+                testUserId, "California", "2025-01-01", "2025-03-31",
+                new BigDecimal("32000.00"), "REMOTE");
+
+        WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(future);
+
+        assertEquals("Work day entry registered successfully!", response.getMessage());
+    }
+
+    // ========== CHANGE 6 — CROSS-YEAR SPLITTING ==========
+
+    @Test
+    void shouldSplitEntryCrossingYearBoundaryIntoTwoRows() {
+        // 2024-12-15 → 2025-01-15 must split into:
+        //   row 1: 2024-12-15 → 2024-12-31 (17 days) under 2024 profile
+        //   row 2: 2025-01-01 → 2025-01-15 (15 days) under newly-carried 2025 profile
+        // Income $32,000 over 32 days → first half = 32000 * 17/32 = 17000.00
+        //                              second half = 32000 - 17000 = 15000.00
+        CreateWorkDayEntryRequest request = buildCreateRequest(
+                testUserId, "California", "2024-12-15", "2025-01-15",
+                new BigDecimal("32000.00"), "REMOTE");
+
+        workDayEntryService.createWorkDayEntry(request);
+
+        User user = userRepository.findById(testUserId).orElseThrow();
+        TaxProfile profile2024 = taxProfileRepository.findByUserAndTaxYear(user, 2024).orElseThrow();
+        TaxProfile profile2025 = taxProfileRepository.findByUserAndTaxYear(user, 2025).orElseThrow();
+
+        List<WorkDayEntry> entries2024 = workDayEntryRepository.findByTaxProfile(profile2024);
+        List<WorkDayEntry> entries2025 = workDayEntryRepository.findByTaxProfile(profile2025);
+
+        assertEquals(1, entries2024.size());
+        assertEquals(1, entries2025.size());
+
+        WorkDayEntry first = entries2024.get(0);
+        assertEquals("2024-12-15", first.getStartDate().toString());
+        assertEquals("2024-12-31", first.getEndDate().toString());
+        assertEquals(0, new BigDecimal("17000.00").compareTo(first.getIncome()));
+
+        WorkDayEntry second = entries2025.get(0);
+        assertEquals("2025-01-01", second.getStartDate().toString());
+        assertEquals("2025-01-15", second.getEndDate().toString());
+        assertEquals(0, new BigDecimal("15000.00").compareTo(second.getIncome()));
+
+        // Carried-forward 2025 profile inherits state, filing status, dependents.
+        assertEquals("California", profile2025.getHomeState().getStateName());
+        assertEquals(FilingStatus.SINGLE, profile2025.getFilingStatus());
+        assertEquals(0, profile2025.getDependentCount());
+    }
+
+    @Test
+    void crossYearSplitSecondHalfShouldBypassFutureYearGate() {
+        // The 2025 half is a future year, but it's an internal split — the gate
+        // should not fire. testUser has no 2024 entries before this call.
+        CreateWorkDayEntryRequest request = buildCreateRequest(
+                testUserId, "California", "2024-12-15", "2025-01-15",
+                new BigDecimal("32000.00"), "REMOTE");
+
+        WorkDayEntryResponse response = workDayEntryService.createWorkDayEntry(request);
+
+        assertEquals("Work day entry registered successfully!", response.getMessage());
     }
 
     // ========== VALIDATE — userId + startDate + endDate ONLY ==========
@@ -552,6 +614,17 @@ class WorkDayEntryServiceTest {
     }
 
     @Test
+    void validateShouldNotCarryForwardProfileForFutureYear() {
+        // Per Change 1, validate is read-only and must not carry-forward.
+        // Submitting 2025 dates against a user with only a 2024 profile must
+        // not create a 2025 profile.
+        workDayEntryService.validateWorkDayEntry(testUserId, "2025-01-01", "2025-06-30");
+
+        User user = userRepository.findById(testUserId).orElseThrow();
+        assertTrue(taxProfileRepository.findByUserAndTaxYear(user, 2025).isEmpty());
+    }
+
+    @Test
     void validateShouldRejectNullUserId() {
         ValidationException exception = assertThrows(ValidationException.class,
                 () -> workDayEntryService.validateWorkDayEntry(null, "2024-01-01", "2024-06-30"));
@@ -570,34 +643,19 @@ class WorkDayEntryServiceTest {
     }
 
     @Test
-    void validateShouldRejectDateRangeSpanningMultipleYears() {
-        ValidationException exception = assertThrows(ValidationException.class,
-                () -> workDayEntryService.validateWorkDayEntry(
-                        testUserId, "2024-12-15", "2025-01-15"));
-
-        assertTrue(exception.getMessage().contains("cannot span multiple tax years"));
-    }
-
-    @Test
-    void validateShouldCarryForwardProfileWhenTargetYearMissing() {
-        // testUser has a 2024 profile. Validating dates in 2025 should succeed
-        // by carry-forwarding the 2024 profile to 2025 transparently.
+    void validateShouldAcceptCrossYearDateRange() {
+        // Per Change 4, single-year-range validation is removed. Validate must
+        // accept Dec→Jan ranges (the create path will split them).
         ValidationResponse response = workDayEntryService.validateWorkDayEntry(
-                testUserId, "2025-01-01", "2025-06-30");
+                testUserId, "2024-12-15", "2025-01-15");
 
         assertTrue(response.valid());
-
-        User user = userRepository.findById(testUserId).orElseThrow();
-        TaxProfile carriedForward = taxProfileRepository.findByUserAndTaxYear(user, 2025).orElseThrow();
-        assertEquals("California", carriedForward.getHomeState().getStateName());
-        assertEquals(FilingStatus.SINGLE, carriedForward.getFilingStatus());
-        assertEquals(0, carriedForward.getDependentCount());
     }
 
     @Test
     void validateShouldRejectOverlappingDateRange() {
         CreateWorkDayEntryRequest seed = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-03-31",
+                testUserId, "California", "2024-01-01", "2024-03-31",
                 new BigDecimal("30000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(seed);
 
@@ -644,12 +702,12 @@ class WorkDayEntryServiceTest {
     @Test
     void createShouldStillRejectOverlappingDateRange() {
         CreateWorkDayEntryRequest seed = buildCreateRequest(
-                testProfileId, "California", "2024-01-01", "2024-03-31",
+                testUserId, "California", "2024-01-01", "2024-03-31",
                 new BigDecimal("30000.00"), "REMOTE");
         workDayEntryService.createWorkDayEntry(seed);
 
         CreateWorkDayEntryRequest overlapping = buildCreateRequest(
-                testProfileId, "New York", "2024-02-15", "2024-04-15",
+                testUserId, "New York", "2024-02-15", "2024-04-15",
                 new BigDecimal("25000.00"), "ONSITE");
 
         ValidationException exception = assertThrows(ValidationException.class,
@@ -660,11 +718,11 @@ class WorkDayEntryServiceTest {
 
     // ========== HELPER METHODS ==========
 
-    private CreateWorkDayEntryRequest buildCreateRequest(UUID profileId, String homeState,
+    private CreateWorkDayEntryRequest buildCreateRequest(UUID userId, String homeState,
                                                           String startDate, String endDate,
                                                           BigDecimal income, String workType) {
         CreateWorkDayEntryRequest request = new CreateWorkDayEntryRequest();
-        request.setProfileId(profileId);
+        request.setUserId(userId);
         request.setHomeState(homeState);
         request.setStartDate(startDate);
         request.setEndDate(endDate);
@@ -685,15 +743,15 @@ class WorkDayEntryServiceTest {
         testProfileId = taxProfile.getProfileId();
     }
 
-    private UUID createAdditionalProfile(String email) {
+    private UUID createAdditionalUserAndProfile(String email) {
         User user = new User(email, "hashedpassword123", "Other", "User", "encryptedssn456");
         user = userRepository.save(user);
 
         State california = stateRepository.findByStateName("California").orElseThrow();
         TaxProfile taxProfile = new TaxProfile(user, california, 2024, FilingStatus.SINGLE);
-        taxProfile = taxProfileRepository.save(taxProfile);
+        taxProfileRepository.save(taxProfile);
 
-        return taxProfile.getProfileId();
+        return user.getUserId();
     }
 
     private void seedStates() {
