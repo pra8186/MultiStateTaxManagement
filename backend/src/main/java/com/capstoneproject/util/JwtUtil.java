@@ -28,7 +28,7 @@ public class JwtUtil {
         byte[] secretBytes = props.secret().getBytes(StandardCharsets.UTF_8);
         if (secretBytes.length < MIN_SECRET_LENGTH) {
             throw new IllegalStateException(
-                    "JWT_SECRET must be at least " + MIN_SECRET_LENGTH + " bytes. Current: " + secretBytes.length);
+                    "JWT_SECRET must be at least " + MIN_SECRET_LENGTH + " bytes");
         }
         this.signingKey = Keys.hmacShaKeyFor(secretBytes);
         this.accessExpirationMs = props.accessExpirationMs();
@@ -43,7 +43,7 @@ public class JwtUtil {
                 .claim("email", email)
                 .issuedAt(now)
                 .expiration(expiry)
-                .signWith(signingKey)
+                .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
     }
 
