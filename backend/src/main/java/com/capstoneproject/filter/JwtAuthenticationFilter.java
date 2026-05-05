@@ -1,6 +1,7 @@
 package com.capstoneproject.filter;
 
 import com.capstoneproject.util.JwtUtil;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -33,15 +34,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain filterChain)
             throws ServletException, IOException {
 
+        SecurityContextHolder.clearContext();
+
         String token = extractTokenFromCookie(request);
 
-        if (token != null && jwtUtil.isValid(token)) {
-            UUID userId = jwtUtil.extractUserId(token);
-            String email = jwtUtil.extractEmail(token);
+        if (token != null) {
+            jwtUtil.parseClaims(token).ifPresent(claims -> {
+                UUID userId = UUID.fromString(claims.getSubject());
+                String email = claims.get("email", String.class);
 
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(userId, email, Collections.emptyList());
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(userId, email, Collections.emptyList());
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            });
         }
 
         filterChain.doFilter(request, response);

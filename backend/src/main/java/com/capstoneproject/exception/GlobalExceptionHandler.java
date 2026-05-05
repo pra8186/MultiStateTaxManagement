@@ -67,8 +67,8 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("Tax computation failed", ex.getMessage()));
     }
 
-    @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+    @ExceptionHandler(AuthFailedException.class)
+    public ResponseEntity<ErrorResponse> handleAuthFailed(AuthFailedException ex) {
         logger.warn("Authentication failed: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(new ErrorResponse(ex.getMessage()));

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -18,8 +19,18 @@ public class JwtUtil {
     private final SecretKey signingKey;
     private final long accessExpirationMs;
 
+    private static final int MIN_SECRET_LENGTH = 32;
+
     public JwtUtil(JwtProperties props) {
-        this.signingKey = Keys.hmacShaKeyFor(props.secret().getBytes(StandardCharsets.UTF_8));
+        if (props.secret() == null || props.secret().isBlank()) {
+            throw new IllegalStateException("JWT_SECRET is not configured. Set it in .env");
+        }
+        byte[] secretBytes = props.secret().getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < MIN_SECRET_LENGTH) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be at least " + MIN_SECRET_LENGTH + " bytes. Current: " + secretBytes.length);
+        }
+        this.signingKey = Keys.hmacShaKeyFor(secretBytes);
         this.accessExpirationMs = props.accessExpirationMs();
     }
 
@@ -46,13 +57,24 @@ public class JwtUtil {
         return claims.get("email", String.class);
     }
 
-    public boolean isValid(String token) {
+    /**
+     * Parses and validates the token, returning the claims if valid.
+     */
+    public Optional<Claims> parseClaims(String token) {
         try {
-            parseClaimsOrThrow(token);
-            return true;
+            Claims claims = Jwts.parser()
+                    .verifyWith(signingKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            return Optional.of(claims);
         } catch (JwtException | IllegalArgumentException e) {
-            return false;
+            return Optional.empty();
         }
+    }
+
+    public boolean isValid(String token) {
+        return parseClaims(token).isPresent();
     }
 
     private Claims parseClaimsOrThrow(String token) {
