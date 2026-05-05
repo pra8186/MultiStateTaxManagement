@@ -9,6 +9,7 @@ import { LoadingSkeleton } from '@/features/dashboard/components/LoadingSkeleton
 import { ComingSoonPage } from '@/features/comingSoon/ComingSoonPage';
 import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
 import { LoginPage } from '@/pages/LoginPage';
+import { SignupPage } from '@/features/auth/pages/SignupPage';
 
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
@@ -32,10 +33,8 @@ export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
-      {
-        path: '/login',
-        element: <LoginPage />,
-      },
+      { path: '/signup', element: <SignupPage /> },
+      { path: '/login', element: <LoginPage /> },
       {
         path: '/',
         element: (

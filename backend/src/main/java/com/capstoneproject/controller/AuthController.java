@@ -3,15 +3,21 @@ package com.capstoneproject.controller;
 import com.capstoneproject.dto.AuthResponse;
 import com.capstoneproject.dto.GoogleLoginRequest;
 import com.capstoneproject.dto.LoginRequest;
+import com.capstoneproject.dto.RegisterRequest;
+import com.capstoneproject.dto.RegisterResponse;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.AuthenticationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.service.AuthService;
+import com.capstoneproject.service.UserService;
 import com.capstoneproject.util.JwtUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -29,22 +35,42 @@ import java.util.UUID;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+
     private static final String ACCESS_TOKEN_COOKIE = "access_token";
     private static final Duration ACCESS_TOKEN_MAX_AGE = Duration.ofHours(1);
 
     private final AuthService authService;
+    private final UserService userService;
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
     private final boolean secureCookies;
 
     public AuthController(AuthService authService,
+                          UserService userService,
                           JwtUtil jwtUtil,
                           UserRepository userRepository,
                           @Value("${app.cookie.secure:false}") boolean secureCookies) {
         this.authService = authService;
+        this.userService = userService;
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
         this.secureCookies = secureCookies;
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
+        User user = userService.register(request);
+        log.info("Registration succeeded for userId={}", user.getUserId());
+        RegisterResponse body = new RegisterResponse(
+                user.getUserId(),
+                user.getEmail(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getRole(),
+                user.getCreatedAt()
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
     @PostMapping("/login")

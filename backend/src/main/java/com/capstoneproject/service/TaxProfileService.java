@@ -151,6 +151,7 @@ public class TaxProfileService {
 
         TaxProfile next = new TaxProfile(user, prior.getHomeState(), taxYear, prior.getFilingStatus());
         next.setDependentCount(prior.getDependentCount());
+        next.setEditable(false);  // Carry-forward profiles start locked; admin must open the edit window.
 
         try {
             return taxProfileRepository.save(next);
