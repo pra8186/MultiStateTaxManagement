@@ -39,7 +39,6 @@ backend/out/
 .gradle/
 gradle-app.setting
 !gradle-wrapper.jar
-seed.sql
 # Extracted dependency sources
 io/
 
