@@ -1,5 +1,6 @@
 package com.capstoneproject.exception;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public class TaxProfileNotFoundException extends RuntimeException {
@@ -21,7 +22,7 @@ public class TaxProfileNotFoundException extends RuntimeException {
         this.profileId = profileId;
     }
 
-    public UUID getProfileId() {
-        return profileId;
+    public Optional<UUID> getProfileId() {
+        return Optional.ofNullable(profileId);
     }
 }

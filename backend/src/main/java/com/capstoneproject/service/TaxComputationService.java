@@ -15,7 +15,9 @@ import com.capstoneproject.entity.StateStandardDeduction;
 import com.capstoneproject.entity.StateTaxBracket;
 import com.capstoneproject.entity.StateTaxRule;
 import com.capstoneproject.entity.TaxProfile;
+import com.capstoneproject.entity.User;
 import com.capstoneproject.entity.WorkDayEntry;
+import com.capstoneproject.exception.AuthFailedException;
 import com.capstoneproject.exception.DataNotFoundException;
 import com.capstoneproject.exception.TaxComputationException;
 import com.capstoneproject.exception.TaxProfileNotFoundException;
@@ -25,6 +27,8 @@ import com.capstoneproject.repository.StateStandardDeductionRepository;
 import com.capstoneproject.repository.StateTaxBracketRepository;
 import com.capstoneproject.repository.StateTaxRuleRepository;
 import com.capstoneproject.repository.TaxProfileRepository;
+import com.capstoneproject.repository.TaxProfileRepositoryV1;
+import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.repository.WorkDayEntryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +56,8 @@ public class TaxComputationService {
     private static final BigDecimal PARTIAL_CREDIT_RATE = new BigDecimal("0.50");
 
     private final TaxProfileRepository taxProfileRepo;
+    private final TaxProfileRepositoryV1 taxProfileRepoV1;
+    private final UserRepository userRepository;
     private final WorkDayEntryRepository workDayEntryRepo;
     private final FederalTaxBracketRepository federalBracketRepo;
     private final StateTaxBracketRepository stateBracketRepo;
@@ -60,6 +66,8 @@ public class TaxComputationService {
     private final ReciprocityAgreementRepository reciprocityRepo;
 
     public TaxComputationService(TaxProfileRepository taxProfileRepo,
+                                 TaxProfileRepositoryV1 taxProfileRepoV1,
+                                 UserRepository userRepository,
                                  WorkDayEntryRepository workDayEntryRepo,
                                  FederalTaxBracketRepository federalBracketRepo,
                                  StateTaxBracketRepository stateBracketRepo,
@@ -67,12 +75,26 @@ public class TaxComputationService {
                                  StateStandardDeductionRepository deductionRepo,
                                  ReciprocityAgreementRepository reciprocityRepo) {
         this.taxProfileRepo = taxProfileRepo;
+        this.taxProfileRepoV1 = taxProfileRepoV1;
+        this.userRepository = userRepository;
         this.workDayEntryRepo = workDayEntryRepo;
         this.federalBracketRepo = federalBracketRepo;
         this.stateBracketRepo = stateBracketRepo;
         this.stateTaxRuleRepo = stateTaxRuleRepo;
         this.deductionRepo = deductionRepo;
         this.reciprocityRepo = reciprocityRepo;
+    }
+
+    @Transactional(readOnly = true)
+    public TaxComputationResult computeForUser(UUID userId, int year) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AuthFailedException("User not found"));
+
+        TaxProfile profile = taxProfileRepoV1.findByUserAndTaxYear(user, year)
+                .orElseThrow(() -> new TaxProfileNotFoundException(
+                        "No tax profile found for year " + year));
+
+        return computeTax(profile.getProfileId());
     }
 
     @Transactional(readOnly = true)

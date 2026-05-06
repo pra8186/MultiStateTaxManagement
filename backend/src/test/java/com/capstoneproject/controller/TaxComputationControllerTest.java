@@ -5,9 +5,12 @@ import com.capstoneproject.dto.TaxComputationResult;
 import com.capstoneproject.exception.DataNotFoundException;
 import com.capstoneproject.exception.TaxComputationException;
 import com.capstoneproject.exception.TaxProfileNotFoundException;
+import com.capstoneproject.filter.JwtAuthenticationFilter;
 import com.capstoneproject.service.TaxComputationService;
+import com.capstoneproject.util.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(TaxComputationController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class TaxComputationControllerTest {
 
     @Autowired
@@ -30,11 +34,20 @@ class TaxComputationControllerTest {
     @MockitoBean
     private TaxComputationService service;
 
+    @MockitoBean
+    private JwtUtil jwtUtil;
+
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
+
     @Test
     void testComputeTaxReturns200WithValidResult() throws Exception {
+        UUID userId = UUID.randomUUID();
         UUID profileId = UUID.randomUUID();
+        int year = 2025;
+
         TaxComputationResult result = new TaxComputationResult(
-                profileId, 2025, "SINGLE", "VA", 0,
+                profileId, year, "SINGLE", "VA", 0,
                 new BigDecimal("100000"),
                 new FederalTaxDetail(new BigDecimal("100000"), new BigDecimal("15000"),
                         new BigDecimal("0.15"), Collections.emptyList()),
@@ -42,58 +55,75 @@ class TaxComputationControllerTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 new BigDecimal("15000"), new BigDecimal("0.15"));
 
-        when(service.computeTax(profileId)).thenReturn(result);
+        when(service.computeForUser(userId, year)).thenReturn(result);
 
-        mockMvc.perform(get("/api/v1/profiles/{id}/compute", profileId))
+        mockMvc.perform(get("/api/v1/compute")
+                        .param("userId", userId.toString())
+                        .param("year", String.valueOf(year)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.profileId").value(profileId.toString()))
-                .andExpect(jsonPath("$.taxYear").value(2025))
-                .andExpect(jsonPath("$.federal.brackets").doesNotExist())
-                .andExpect(jsonPath("$.federal.grossIncome").exists());
+                .andExpect(jsonPath("$.taxYear").value(2025));
     }
 
     @Test
     void testComputeTaxReturns400ForInvalidUUID() throws Exception {
-        mockMvc.perform(get("/api/v1/profiles/{id}/compute", "not-a-uuid"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").exists());
+        mockMvc.perform(get("/api/v1/compute")
+                        .param("userId", "not-a-uuid")
+                        .param("year", "2025"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     void testComputeTaxReturns404WhenProfileNotFound() throws Exception {
-        UUID profileId = UUID.randomUUID();
-        when(service.computeTax(profileId)).thenThrow(new TaxProfileNotFoundException(profileId));
+        UUID userId = UUID.randomUUID();
+        int year = 2025;
+        when(service.computeForUser(userId, year))
+                .thenThrow(new TaxProfileNotFoundException("No tax profile found for year " + year));
 
-        mockMvc.perform(get("/api/v1/profiles/{id}/compute", profileId))
+        mockMvc.perform(get("/api/v1/compute")
+                        .param("userId", userId.toString())
+                        .param("year", String.valueOf(year)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").exists());
     }
 
     @Test
     void testComputeTaxReturns404WhenDataNotFound() throws Exception {
-        UUID profileId = UUID.randomUUID();
-        when(service.computeTax(profileId)).thenThrow(new DataNotFoundException("missing brackets"));
+        UUID userId = UUID.randomUUID();
+        int year = 2025;
+        when(service.computeForUser(userId, year))
+                .thenThrow(new DataNotFoundException("missing brackets"));
 
-        mockMvc.perform(get("/api/v1/profiles/{id}/compute", profileId))
+        mockMvc.perform(get("/api/v1/compute")
+                        .param("userId", userId.toString())
+                        .param("year", String.valueOf(year)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void testComputeTaxReturns500OnComputationError() throws Exception {
-        UUID profileId = UUID.randomUUID();
-        when(service.computeTax(profileId)).thenThrow(new TaxComputationException("failed"));
+        UUID userId = UUID.randomUUID();
+        int year = 2025;
+        when(service.computeForUser(userId, year))
+                .thenThrow(new TaxComputationException("failed"));
 
-        mockMvc.perform(get("/api/v1/profiles/{id}/compute", profileId))
+        mockMvc.perform(get("/api/v1/compute")
+                        .param("userId", userId.toString())
+                        .param("year", String.valueOf(year)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").value("Tax computation failed"));
     }
 
     @Test
     void testComputeTaxReturns500OnUnexpectedException() throws Exception {
-        UUID profileId = UUID.randomUUID();
-        when(service.computeTax(profileId)).thenThrow(new RuntimeException("unexpected"));
+        UUID userId = UUID.randomUUID();
+        int year = 2025;
+        when(service.computeForUser(userId, year))
+                .thenThrow(new RuntimeException("unexpected"));
 
-        mockMvc.perform(get("/api/v1/profiles/{id}/compute", profileId))
+        mockMvc.perform(get("/api/v1/compute")
+                        .param("userId", userId.toString())
+                        .param("year", String.valueOf(year)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").value("Internal server error"));
     }

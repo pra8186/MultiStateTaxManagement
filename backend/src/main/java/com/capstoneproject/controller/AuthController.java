@@ -6,8 +6,7 @@ import com.capstoneproject.dto.LoginRequest;
 import com.capstoneproject.dto.RegisterRequest;
 import com.capstoneproject.dto.RegisterResponse;
 import com.capstoneproject.entity.User;
-import com.capstoneproject.exception.AuthenticationException;
-import com.capstoneproject.repository.UserRepository;
+import com.capstoneproject.exception.AuthFailedException;
 import com.capstoneproject.service.AuthService;
 import com.capstoneproject.service.TaxProfileService;
 import com.capstoneproject.service.UserService;
@@ -45,20 +44,17 @@ public class AuthController {
     private final UserService userService;
     private final TaxProfileService taxProfileService;
     private final JwtUtil jwtUtil;
-    private final UserRepository userRepository;
     private final boolean secureCookies;
 
     public AuthController(AuthService authService,
                           UserService userService,
                           TaxProfileService taxProfileService,
                           JwtUtil jwtUtil,
-                          UserRepository userRepository,
                           @Value("${app.cookie.secure:false}") boolean secureCookies) {
         this.authService = authService;
         this.userService = userService;
         this.taxProfileService = taxProfileService;
         this.jwtUtil = jwtUtil;
-        this.userRepository = userRepository;
         this.secureCookies = secureCookies;
     }
 
@@ -102,12 +98,10 @@ public class AuthController {
     public ResponseEntity<AuthResponse> me() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof UUID userId)) {
-            throw new AuthenticationException("Not authenticated");
+            throw new AuthFailedException("Not authenticated");
         }
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AuthenticationException("User not found"));
-
+        User user = authService.getUserById(userId);
         return ResponseEntity.ok(toAuthResponse(user));
     }
 
@@ -124,7 +118,7 @@ public class AuthController {
                 .secure(secureCookies)
                 .path("/")
                 .maxAge(ACCESS_TOKEN_MAX_AGE)
-                .sameSite("Lax")
+                .sameSite("Strict")
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
@@ -135,7 +129,7 @@ public class AuthController {
                 .secure(secureCookies)
                 .path("/")
                 .maxAge(Duration.ZERO)
-                .sameSite("Lax")
+                .sameSite("Strict")
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }

@@ -65,7 +65,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   const logout = useCallback(async () => {
-    await logoutApi();
+    try { await logoutApi(); } catch { /* server unreachable is fine */ }
     setUser(null);
   }, []);
 
