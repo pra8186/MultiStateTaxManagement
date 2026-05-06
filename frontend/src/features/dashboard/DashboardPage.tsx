@@ -21,7 +21,7 @@ const YEAR_OPTIONS: readonly number[] = [2026, 2027, 2028];
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const [selectedYear, setSelectedYear] = useState<number>(CURRENT_YEAR);
+  const [selectedYear, setSelectedYear] = useState<number>(DEFAULT_YEAR);
   const { data, isLoading, isError, error, refetch } = useComputeData(user?.userId, selectedYear);
 
   const kpis = useMemo(() => {

@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as yup from 'yup';
 
 import { resetPassword } from '@/api/passwordResetApi';
-import { extractErrorMessage } from '@/api/client';
+import { getApiErrorMessage } from '@/api/client';
 
 import { AuthLayout } from '../AuthLayout';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
@@ -66,7 +66,7 @@ export function ResetPasswordPage() {
       setSuccess(true);
     } catch (err) {
       setServerError(
-        extractErrorMessage(err, 'Could not reset password. The link may be invalid or expired.'),
+        getApiErrorMessage(err) ?? 'Could not reset password. The link may be invalid or expired.',
       );
     }
   });
