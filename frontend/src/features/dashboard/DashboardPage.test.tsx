@@ -7,6 +7,35 @@ import type { ComputeResult } from '@/api/computeApi';
 import { UserProvider } from '@/providers/UserContext';
 import { DashboardPage } from './DashboardPage';
 
+vi.mock('@/features/taxProfile/hooks/useLatestTaxProfile', () => ({
+  useLatestTaxProfile: vi.fn(() => ({
+    data: null,
+    isLoading: false,
+    isSuccess: true,
+    isError: false,
+    error: null,
+    refetch: vi.fn(),
+  })),
+}));
+
+vi.mock('@/providers/AuthContext', () => ({
+  useAuth: () => ({
+    user: {
+      userId: '22222222-2222-2222-2222-222222222222',
+      email: 'user@example.com',
+      firstName: 'Test',
+      lastName: 'User',
+      hasTaxProfile: true,
+    },
+    isAuthenticated: true,
+    isLoading: false,
+    login: vi.fn(),
+    googleLogin: vi.fn(),
+    logout: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}));
+
 vi.mock('@/hooks/useComputeData', () => ({
   useComputeData: vi.fn(),
 }));
