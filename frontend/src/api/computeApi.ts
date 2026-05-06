@@ -54,4 +54,3 @@ export async function getCompute(userId: string, year: number): Promise<ComputeR
   });
   return data;
 }
-

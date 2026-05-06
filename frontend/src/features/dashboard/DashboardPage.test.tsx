@@ -46,12 +46,12 @@ const SAMPLE: ComputeResult = {
   overallEffectiveRate: 0.5279,
 };
 
-function renderAtRoute(profileId: string = '22222222-2222-2222-2222-222222222222') {
+function renderAtRoute(userId: string = '22222222-2222-2222-2222-222222222222') {
   return render(
-    <MemoryRouter initialEntries={[`/dashboard/${profileId}`]}>
+    <MemoryRouter initialEntries={[`/dashboard/${userId}`]}>
       <Routes>
         <Route
-          path="/dashboard/:profileId"
+          path="/dashboard/:userId"
           element={
             <UserProvider>
               <DashboardPage />
@@ -135,7 +135,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/start by adding your first work day entry/i)).toBeInTheDocument();
   });
 
-  it('shows the year dropdown with a default of the current year', () => {
+  it('shows the year dropdown with 2026 as the default and only 2026/2027/2028 as options', () => {
     mockedUseComputeData.mockReturnValue({
       data: SAMPLE,
       isLoading: false,
@@ -146,6 +146,24 @@ describe('DashboardPage', () => {
 
     renderAtRoute();
     const select = screen.getByLabelText(/tax year/i) as HTMLSelectElement;
-    expect(select.value).toBe(String(new Date().getFullYear()));
+    expect(select.value).toBe('2026');
+    const optionValues = Array.from(select.options).map((o) => o.value);
+    expect(optionValues).toEqual(['2026', '2027', '2028']);
+  });
+
+  it('refetches with the new year when the user changes the year dropdown', async () => {
+    mockedUseComputeData.mockReturnValue({
+      data: SAMPLE,
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useComputeData>);
+
+    renderAtRoute();
+    await userEvent.selectOptions(screen.getByLabelText(/tax year/i), '2027');
+
+    const lastCall = mockedUseComputeData.mock.calls.at(-1);
+    expect(lastCall?.[1]).toBe(2027);
   });
 });

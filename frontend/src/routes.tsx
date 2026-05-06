@@ -13,9 +13,27 @@ import { SignupPage } from '@/features/auth/pages/SignupPage';
 import { TaxProfilePage } from '@/features/taxProfile/pages/TaxProfilePage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
+import { WorkLogLanding } from '@/features/workLog/WorkLogLanding';
+
 
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+
+const WorkLogEntryPage = lazy(() =>
+  import('@/features/workLog/WorkLogEntryPage').then((m) => ({ default: m.WorkLogEntryPage })),
+);
+
+const workLogEntryRouteElement = (
+  <Suspense
+    fallback={
+      <div className="p-6">
+        <LoadingSkeleton />
+      </div>
+    }
+  >
+    <WorkLogEntryPage />
+  </Suspense>
 );
 
 const dashboardRouteElement = (
@@ -50,9 +68,10 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="/dashboard" replace /> },
           { path: 'dashboard', element: <DashboardLanding /> },
-          { path: 'dashboard/:profileId', element: dashboardRouteElement },
+          { path: 'dashboard/:userId', element: dashboardRouteElement },
           { path: 'tax-profile', element: <TaxProfilePage /> },
-          { path: 'work-day-entry', element: <ComingSoonPage feature="Work Day Entry" /> },
+          { path: 'work-day-entry', element: <WorkLogLanding /> },
+          { path: 'work-day-entry/:userId', element: workLogEntryRouteElement },
           { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
           { path: 'alerts', element: <ComingSoonPage feature="Alerts & Notifications" /> },
         ],
