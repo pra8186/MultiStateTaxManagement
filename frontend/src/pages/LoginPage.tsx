@@ -149,6 +149,13 @@ export function LoginPage() {
             text="signin_with"
           />
         </div>
+
+        <p className="mt-6 text-center text-sm text-text-secondary">
+          Don&apos;t have an account?{' '}
+          <Link to="/signup" className="font-medium text-accent-light hover:underline">
+            Sign up
+          </Link>
+        </p>
       </div>
     </div>
   );
