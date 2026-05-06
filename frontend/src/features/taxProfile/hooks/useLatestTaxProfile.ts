@@ -4,7 +4,11 @@ import { getLatestTaxProfile, type TaxProfileDetails } from '@/api/taxProfileApi
 
 export const TAX_PROFILE_QUERY_KEY = ['taxProfile', 'me', 'latest'] as const;
 
-export function useLatestTaxProfile() {
+export interface UseLatestTaxProfileOptions {
+  enabled?: boolean;
+}
+
+export function useLatestTaxProfile(options?: UseLatestTaxProfileOptions) {
   return useQuery<TaxProfileDetails | null>({
     queryKey: TAX_PROFILE_QUERY_KEY,
     queryFn: async () => {
@@ -23,5 +27,6 @@ export function useLatestTaxProfile() {
       }
       return failureCount < 1;
     },
+    enabled: options?.enabled ?? true,
   });
 }

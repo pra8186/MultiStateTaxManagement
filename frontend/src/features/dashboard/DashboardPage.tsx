@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { isHttpStatus } from '@/api/client';
 import { useAuth } from '@/providers/AuthContext';
 import { useComputeData } from '@/hooks/useComputeData';
+import { useLatestTaxProfile } from '@/features/taxProfile/hooks/useLatestTaxProfile';
 import { formatCurrency, formatPercent, formatNumber } from '@/lib/format';
 import { stateNameFromCode } from '@/lib/stateNames';
 
@@ -16,12 +17,51 @@ import { ErrorMessage } from './components/ErrorMessage';
 import { YearSelect } from './components/YearSelect';
 import { EmptyState } from './components/EmptyState';
 
-const DEFAULT_YEAR = 2026;
-const YEAR_OPTIONS: readonly number[] = [2026, 2027, 2028];
+const BASE_YEAR_OPTIONS: readonly number[] = [2026, 2027, 2028];
 
-export function DashboardPage() {
+/** Only if `/profiles/me/latest` has no profile and `profileTaxYear` is not passed from the route. */
+const SELECTOR_YEAR_WHEN_NO_PROFILE = 2026;
+
+function mergeYearOptions(...extraYears: (number | undefined)[]): readonly number[] {
+  const set = new Set<number>(BASE_YEAR_OPTIONS);
+  for (const y of extraYears) {
+    if (y !== undefined) {
+      set.add(y);
+    }
+  }
+  return Array.from(set).sort((a, b) => a - b);
+}
+
+export interface DashboardPageProps {
+  /** Tax year from the latest saved profile (server); aligns the year selector when provided. */
+  profileTaxYear?: number;
+}
+
+export function DashboardPage(props: DashboardPageProps = {}) {
+  const { profileTaxYear } = props;
   const { user } = useAuth();
-  const [selectedYear, setSelectedYear] = useState<number>(DEFAULT_YEAR);
+
+  const { data: latestProfile, isLoading: isLatestProfileLoading } = useLatestTaxProfile({
+    enabled: !!user,
+  });
+
+  const latestTaxYearFromSystem =
+    profileTaxYear ?? latestProfile?.taxYear ?? undefined;
+
+  const defaultTaxYearForSelector =
+    latestTaxYearFromSystem ?? SELECTOR_YEAR_WHEN_NO_PROFILE;
+
+  const [yearOverride, setYearOverride] = useState<number | undefined>(undefined);
+  const selectedYear = yearOverride ?? defaultTaxYearForSelector;
+
+  const yearOptions = useMemo(
+    () => mergeYearOptions(latestTaxYearFromSystem, yearOverride),
+    [latestTaxYearFromSystem, yearOverride],
+  );
+
+  const awaitingLatestProfileYear =
+    !!user && profileTaxYear === undefined && isLatestProfileLoading;
+
   const { data, isLoading, isError, error, refetch } = useComputeData(user?.userId, selectedYear);
 
   const kpis = useMemo(() => {
@@ -44,6 +84,20 @@ export function DashboardPage() {
     );
   }
 
+  if (awaitingLatestProfileYear) {
+    return (
+      <div className="flex flex-col gap-6 p-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-semibold text-text-primary">Tax dashboard</h1>
+            <p className="text-sm text-text-secondary">Loading your tax profile…</p>
+          </div>
+        </header>
+        <LoadingSkeleton />
+      </div>
+    );
+  }
+
   const header = (
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
@@ -53,7 +107,7 @@ export function DashboardPage() {
           {data ? ` · ${data.filingStatus.replace('_', ' ')}` : ''}
         </p>
       </div>
-      <YearSelect value={selectedYear} onChange={setSelectedYear} options={YEAR_OPTIONS} />
+      <YearSelect value={selectedYear} onChange={setYearOverride} options={yearOptions} />
     </header>
   );
 
