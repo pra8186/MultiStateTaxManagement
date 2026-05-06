@@ -1,0 +1,2 @@
+ALTER TABLE tax_profiles
+    ADD COLUMN is_editable BOOLEAN NOT NULL DEFAULT FALSE;

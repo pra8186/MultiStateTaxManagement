@@ -11,7 +11,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 @Configuration
-@Profile("!test")
+@Profile("test")
 public class StateSeedConfig {
 
     private static final Logger LOGGER = Logger.getLogger(StateSeedConfig.class.getName());

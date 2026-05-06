@@ -4,7 +4,7 @@ import { NavLink } from 'react-router-dom';
 interface NavItem {
   to: string;
   label: string;
-  // Match active state for nested paths (e.g. /dashboard/:profileId).
+  // Match active state for nested paths (e.g. /dashboard/:userId).
   matchPrefix?: boolean;
 }
 

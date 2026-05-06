@@ -1,5 +1,6 @@
 package com.capstoneproject.service;
 
+import com.capstoneproject.dto.CreateMyTaxProfileRequest;
 import com.capstoneproject.dto.CreateTaxProfileRequest;
 import com.capstoneproject.dto.TaxProfileResponse;
 import com.capstoneproject.entity.FilingStatus;
@@ -10,10 +11,14 @@ import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import com.capstoneproject.repository.StateRepository;
+import com.capstoneproject.repository.TaxProfileRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
+import com.capstoneproject.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Year;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -27,15 +32,21 @@ public class TaxProfileService {
     private static final int DEFAULT_DEPENDENT_COUNT = 0;
 
     private final UserService userService;
+    private final UserRepository userRepository;
     private final StateRepository stateRepository;
     private final TaxProfileRepositoryV1 taxProfileRepository;
+    private final TaxProfileRepository taxProfileRepositoryNew;
 
     public TaxProfileService(UserService userService,
+                             UserRepository userRepository,
                              StateRepository stateRepository,
-                             TaxProfileRepositoryV1 taxProfileRepository) {
+                             TaxProfileRepositoryV1 taxProfileRepository,
+                             TaxProfileRepository taxProfileRepositoryNew) {
         this.userService = userService;
+        this.userRepository = userRepository;
         this.stateRepository = stateRepository;
         this.taxProfileRepository = taxProfileRepository;
+        this.taxProfileRepositoryNew = taxProfileRepositoryNew;
     }
 
     @Transactional
@@ -151,6 +162,7 @@ public class TaxProfileService {
 
         TaxProfile next = new TaxProfile(user, prior.getHomeState(), taxYear, prior.getFilingStatus());
         next.setDependentCount(prior.getDependentCount());
+        next.setEditable(false);  // Carry-forward profiles start locked; admin must open the edit window.
 
         try {
             return taxProfileRepository.save(next);
@@ -160,5 +172,73 @@ public class TaxProfileService {
             return taxProfileRepository.findByUserAndTaxYear(user, taxYear)
                     .orElseThrow(() -> e);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<TaxProfile> findLatestForUser(UUID userId) {
+        return taxProfileRepositoryNew.findFirstByUser_UserIdOrderByCreatedAtDesc(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean userHasAnyProfile(UUID userId) {
+        return findLatestForUser(userId).isPresent();
+    }
+
+    @Transactional
+    public TaxProfile createForUser(UUID userId, CreateMyTaxProfileRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ValidationException("User not found"));
+
+        State homeState = stateRepository.findById(request.homeStateCode())
+                .orElseThrow(() -> new ValidationException(
+                        "Unknown home state code: " + request.homeStateCode()));
+
+        FilingStatus filingStatus;
+        try {
+            filingStatus = FilingStatus.valueOf(request.filingStatus());
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("Invalid filing status: " + request.filingStatus());
+        }
+
+        int currentTaxYear = Year.now().getValue();
+
+        // Pre-check uniqueness to surface a clean 409 rather than letting the
+        // (user_id, tax_year) constraint fire on transaction commit, where
+        // it bubbles up outside the catch as DataIntegrityViolationException.
+        if (taxProfileRepository.existsByUserAndTaxYear(user, currentTaxYear)) {
+            throw new DuplicateProfileException(
+                    "Tax profile for tax year " + currentTaxYear + " already exists for this user.");
+        }
+
+        TaxProfile profile = new TaxProfile(user, homeState, currentTaxYear, filingStatus);
+        profile.setDependentCount(request.dependentCount());
+        profile.setEditable(false);
+
+        try {
+            return taxProfileRepositoryNew.save(profile);
+        } catch (DataIntegrityViolationException e) {
+            // Race: another concurrent request inserted the same (user, year)
+            // between the pre-check and save. Translate to a clean 409.
+            throw new DuplicateProfileException(
+                    "Tax profile for tax year " + currentTaxYear + " already exists for this user.");
+        }
+    }
+
+    public TaxProfileResponse toResponse(TaxProfile profile, String message) {
+        User user = profile.getUser();
+        State homeState = profile.getHomeState();
+        return new TaxProfileResponse(
+                message,
+                user.getUserId(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getEmail(),
+                profile.getProfileId(),
+                homeState.getStateCode(),
+                homeState.getStateName(),
+                profile.getTaxYear(),
+                profile.getFilingStatus().name(),
+                profile.getDependentCount() == null ? 0 : profile.getDependentCount()
+        );
     }
 }

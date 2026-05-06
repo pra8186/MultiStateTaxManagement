@@ -2,6 +2,7 @@ package com.capstoneproject.repository;
 
 import com.capstoneproject.entity.State;
 import com.capstoneproject.entity.TaxProfile;
+import com.capstoneproject.entity.User;
 import com.capstoneproject.entity.WorkDayEntry;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,4 +29,14 @@ public interface WorkDayEntryRepositoryV1 extends JpaRepository<WorkDayEntry, UU
     List<WorkDayEntry> findOverlappingEntries(@Param("taxProfile") TaxProfile taxProfile,
                                               @Param("startDate") LocalDate startDate,
                                               @Param("endDate") LocalDate endDate);
+
+    // True if the user has any work day entry whose date range touches the
+    // given year (i.e. start <= Dec 31 of year AND end >= Jan 1 of year).
+    // Used to gate carry-forward for future-year entries.
+    @Query("SELECT CASE WHEN COUNT(w) > 0 THEN TRUE ELSE FALSE END "
+            + "FROM WorkDayEntry w WHERE w.taxProfile.user = :user "
+            + "AND w.startDate <= :yearEnd AND w.endDate >= :yearStart")
+    boolean existsByUserAndYearRange(@Param("user") User user,
+                                     @Param("yearStart") LocalDate yearStart,
+                                     @Param("yearEnd") LocalDate yearEnd);
 }

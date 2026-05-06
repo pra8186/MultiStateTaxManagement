@@ -10,6 +10,7 @@ import com.capstoneproject.entity.CreditType;
 import com.capstoneproject.entity.FederalTaxBracket;
 import com.capstoneproject.entity.FilingStatus;
 import com.capstoneproject.entity.ReciprocityAgreement;
+import com.capstoneproject.entity.State;
 import com.capstoneproject.entity.StateStandardDeduction;
 import com.capstoneproject.entity.StateTaxBracket;
 import com.capstoneproject.entity.StateTaxRule;
@@ -147,9 +148,8 @@ public class TaxComputationService {
                 long daysWorked = computeDaysWorked(stateEntries);
                 String stateName = stateEntries.get(0).getState().getStateName();
 
-                StateTaxRule rule = stateTaxRuleRepo.findByStateAndYear(stateCode, taxYear)
-                        .orElseThrow(() -> new DataNotFoundException(
-                                "No tax rule found for state: " + stateCode + ", year: " + taxYear));
+                State stateEntity = stateEntries.get(0).getState();
+                StateTaxRule rule = resolveStateTaxRule(stateCode, taxYear, filingStatus, stateEntity);
 
                 if (rule.getBracketType() == BracketType.NONE) {
                     stateDetails.add(buildZeroTaxStateDetail(
@@ -185,9 +185,8 @@ public class TaxComputationService {
                 homeStateName = profile.getHomeState().getStateName();
             }
 
-            StateTaxRule homeRule = stateTaxRuleRepo.findByStateAndYear(homeStateCode, taxYear)
-                    .orElseThrow(() -> new DataNotFoundException(
-                            "No tax rule found for state: " + homeStateCode + ", year: " + taxYear));
+            State homeStateEntity = profile.getHomeState();
+            StateTaxRule homeRule = resolveStateTaxRule(homeStateCode, taxYear, filingStatus, homeStateEntity);
 
             if (homeRule.getBracketType() == BracketType.NONE) {
                 stateDetails.add(0, buildZeroTaxStateDetail(
@@ -415,5 +414,43 @@ public class TaxComputationService {
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, belowThreshold, Collections.emptyList());
+    }
+
+    /**
+     * Returns the persisted {@code state_tax_rules} row for (stateCode, taxYear), or a synthetic
+     * in-memory rule when none exists: {@code filingThresholdDays = 0} (tax applies from the first
+     * day worked), {@code dependentExemption = 0}, and {@link BracketType} inferred from
+     * {@code state_tax_brackets} (one bracket → FLAT, more than one → MARGINAL).
+     *
+     * @throws DataNotFoundException if brackets are also missing for that state/year/status
+     */
+    private StateTaxRule resolveStateTaxRule(String stateCode, int taxYear, FilingStatus filingStatus, State state) {
+        Optional<StateTaxRule> stored = stateTaxRuleRepo.findByStateAndYear(stateCode, taxYear);
+        if (stored.isPresent()) {
+            return stored.get();
+        }
+        return buildSyntheticStateTaxRule(stateCode, taxYear, filingStatus, state);
+    }
+
+    private StateTaxRule buildSyntheticStateTaxRule(
+            String stateCode, int taxYear, FilingStatus filingStatus, State state) {
+        List<StateTaxBracket> brackets =
+                stateBracketRepo.findByStateYearAndStatus(stateCode, taxYear, filingStatus);
+        if (brackets.isEmpty()) {
+            throw new DataNotFoundException(
+                    "No state tax data found for state: " + stateCode + ", year: " + taxYear
+                            + ", status: " + filingStatus
+                            + " (missing both state_tax_rules and state_tax_brackets)");
+        }
+        BracketType inferred = brackets.size() > 1 ? BracketType.MARGINAL : BracketType.FLAT;
+        StateTaxRule synthetic = new StateTaxRule(state, taxYear, inferred, BigDecimal.ZERO);
+        synthetic.setFilingThresholdDays(0);
+        logger.warn(
+                "No state_tax_rules row for {} {} — using synthetic rule (filingThresholdDays=0, "
+                        + "dependentExemption=0, bracketType={})",
+                stateCode,
+                taxYear,
+                inferred);
+        return synthetic;
     }
 }

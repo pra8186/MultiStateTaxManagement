@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -37,8 +37,9 @@ export function LoginPage() {
   const onSubmit = async (data: LoginFormData) => {
     setIsSubmitting(true);
     try {
-      await login(data.email, data.password);
-      navigate(from, { replace: true });
+      const u = await login(data.email, data.password);
+      const target = u.hasTaxProfile ? from : '/tax-profile';
+      navigate(target, { replace: true });
     } catch (error: unknown) {
       if (isHttpStatus(error, 401)) {
         toast.error('Invalid email or password');
@@ -57,8 +58,9 @@ export function LoginPage() {
     }
     setIsSubmitting(true);
     try {
-      await googleLogin(response.credential);
-      navigate(from, { replace: true });
+      const u = await googleLogin(response.credential);
+      const target = u.hasTaxProfile ? from : '/tax-profile';
+      navigate(target, { replace: true });
     } catch (error: unknown) {
       if (isHttpStatus(error, 401)) {
         toast.error('No account found for this email. Please register first.');
@@ -111,6 +113,15 @@ export function LoginPage() {
             {errors.password && (
               <p className="mt-1 text-sm text-red-500">{errors.password.message}</p>
             )}
+          </div>
+
+          <div className="flex justify-end">
+            <Link
+              to="/forgot-password"
+              className="text-sm font-medium text-accent-light hover:text-accent-dark"
+            >
+              Forgot password?
+            </Link>
           </div>
 
           <button

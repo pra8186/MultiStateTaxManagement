@@ -14,10 +14,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -30,7 +37,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
+@Import(WorkDayEntryControllerTest.SupportBeans.class)
 class WorkDayEntryControllerTest {
+
+    @TestConfiguration
+    static class SupportBeans {
+        @Bean
+        @Primary
+        Clock workDayEntryControllerTestClock() {
+            // Pinned to 2024 so the existing 2024-based fixtures pass the new
+            // past-year rejection rule.
+            return Clock.fixed(Instant.parse("2024-01-01T00:00:00Z"), ZoneOffset.UTC);
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -68,10 +87,10 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn201WhenWorkDayEntryCreatedSuccessfully() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "California", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
-        mockMvc.perform(post("/api/v1/workdayentry")
+        mockMvc.perform(post("/api/v1/workdayentry/" + testUserId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -83,10 +102,10 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn400ForInvalidStateName() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "Narnia", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "Narnia", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
-        mockMvc.perform(post("/api/v1/workdayentry")
+        mockMvc.perform(post("/api/v1/workdayentry/" + testUserId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -98,26 +117,25 @@ class WorkDayEntryControllerTest {
     }
 
     @Test
-    void shouldReturn400ForMissingProfileId() throws Exception {
+    void shouldReturn400ForMalformedUserIdInPath() throws Exception {
         Map<String, Object> request = buildCreateMap(
                 null, "California", "2024-01-15", "2024-06-30",
                 75000.00, "REMOTE");
 
-        mockMvc.perform(post("/api/v1/workdayentry")
+        // userId is required in the path; a non-UUID segment fails type conversion (typically 400).
+        mockMvc.perform(post("/api/v1/workdayentry/not-a-uuid")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Validation Error"))
-                .andExpect(jsonPath("$.message").value("Profile ID is required."));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     void shouldReturn400ForNegativeIncome() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "California", "2024-01-15", "2024-06-30",
                 -500.00, "REMOTE");
 
-        mockMvc.perform(post("/api/v1/workdayentry")
+        mockMvc.perform(post("/api/v1/workdayentry/" + testUserId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -128,10 +146,10 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn400ForInvalidWorkType() throws Exception {
         Map<String, Object> request = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-15", "2024-06-30",
+                testUserId.toString(), "California", "2024-01-15", "2024-06-30",
                 75000.00, "INVALID");
 
-        mockMvc.perform(post("/api/v1/workdayentry")
+        mockMvc.perform(post("/api/v1/workdayentry/" + testUserId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -140,12 +158,11 @@ class WorkDayEntryControllerTest {
                         "Invalid work type: INVALID. Valid values are: REMOTE, ONSITE, CONFERENCE, RELOCATION."));
     }
 
-    // ========== VALIDATE — GET with userId + startDate + endDate query params ==========
+    // ========== VALIDATE — GET with userId in path + startDate + endDate query params ==========
 
     @Test
     void shouldReturn200WhenValidateEndpointReceivesValidRequest() throws Exception {
-        mockMvc.perform(get("/api/v1/workdayentry/validate")
-                        .param("userId", testUserId.toString())
+        mockMvc.perform(get("/api/v1/workdayentry/" + testUserId + "/validate")
                         .param("startDate", "2024-01-15")
                         .param("endDate", "2024-06-30"))
                 .andExpect(status().isOk())
@@ -157,15 +174,14 @@ class WorkDayEntryControllerTest {
     @Test
     void shouldReturn400FromValidateEndpointForOverlappingDateRange() throws Exception {
         Map<String, Object> seed = buildCreateMap(
-                testProfileId.toString(), "California", "2024-01-01", "2024-03-31",
+                testUserId.toString(), "California", "2024-01-01", "2024-03-31",
                 30000.00, "REMOTE");
-        mockMvc.perform(post("/api/v1/workdayentry")
+        mockMvc.perform(post("/api/v1/workdayentry/" + testUserId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(seed)))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/api/v1/workdayentry/validate")
-                        .param("userId", testUserId.toString())
+        mockMvc.perform(get("/api/v1/workdayentry/" + testUserId + "/validate")
                         .param("startDate", "2024-02-15")
                         .param("endDate", "2024-04-15"))
                 .andExpect(status().isBadRequest())
@@ -175,22 +191,19 @@ class WorkDayEntryControllerTest {
     }
 
     @Test
-    void shouldReturn400FromValidateEndpointForMissingUserId() throws Exception {
-        // userId is a required @RequestParam — Spring throws MissingServletRequestParameterException,
-        // which GlobalExceptionHandler maps to a 400 with the standard validation error shape.
+    void shouldReturn405WhenOldValidateUrlUsedWithGet() throws Exception {
+        // Legacy URL pattern was GET /workdayentry/validate?userId=...
+        // With userId in the path, a GET to /workdayentry/validate matches POST /workdayentry/{userId}
+        // with userId="validate"; Spring returns 405 (wrong HTTP method), not 404.
         mockMvc.perform(get("/api/v1/workdayentry/validate")
                         .param("startDate", "2024-01-15")
                         .param("endDate", "2024-06-30"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Validation Error"))
-                .andExpect(jsonPath("$.message",
-                        org.hamcrest.Matchers.containsString("userId")));
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
     void shouldReturn400FromValidateEndpointForEndDateBeforeStartDate() throws Exception {
-        mockMvc.perform(get("/api/v1/workdayentry/validate")
-                        .param("userId", testUserId.toString())
+        mockMvc.perform(get("/api/v1/workdayentry/" + testUserId + "/validate")
                         .param("startDate", "2024-06-30")
                         .param("endDate", "2024-01-15"))
                 .andExpect(status().isBadRequest())
@@ -201,8 +214,7 @@ class WorkDayEntryControllerTest {
 
     @Test
     void validateEndpointShouldNotPersistEntry() throws Exception {
-        mockMvc.perform(get("/api/v1/workdayentry/validate")
-                        .param("userId", testUserId.toString())
+        mockMvc.perform(get("/api/v1/workdayentry/" + testUserId + "/validate")
                         .param("startDate", "2024-01-15")
                         .param("endDate", "2024-06-30"))
                 .andExpect(status().isOk());
@@ -214,11 +226,11 @@ class WorkDayEntryControllerTest {
 
     // ========== HELPER METHODS ==========
 
-    private Map<String, Object> buildCreateMap(String profileId, String homeState,
+    private Map<String, Object> buildCreateMap(String userId, String homeState,
                                                 String startDate, String endDate,
                                                 Double income, String workType) {
         Map<String, Object> map = new HashMap<>();
-        map.put("profileId", profileId);
+        map.put("userId", userId);
         map.put("homeState", homeState);
         map.put("startDate", startDate);
         map.put("endDate", endDate);

@@ -1,5 +1,6 @@
 package com.capstoneproject.service;
 
+import com.capstoneproject.dto.CreateMyTaxProfileRequest;
 import com.capstoneproject.dto.CreateTaxProfileRequest;
 import com.capstoneproject.dto.TaxProfileResponse;
 import com.capstoneproject.entity.FilingStatus;
@@ -480,6 +481,19 @@ class TaxProfileServiceTest {
     }
 
     @Test
+    void getOrCarryForward_carriedProfile_isEditableFalse() {
+        CreateTaxProfileRequest request = buildRequest(
+                "Editable", "Check", "editable@example.com", "Password123", "555555555",
+                "California", 2024, "SINGLE", 0);
+        TaxProfileResponse created = taxProfileService.createTaxProfile(request);
+
+        User user = userRepository.findById(created.getUserId()).orElseThrow();
+        TaxProfile carried = taxProfileService.getOrCarryForward(user, 2025);
+
+        assertFalse(carried.isEditable());
+    }
+
+    @Test
     void getOrCarryForwardShouldThrowWhenUserHasNoPriorProfile() {
         // Create a user without any tax profile by registering with year 2025
         // and then asking for an *earlier* year (2024). Carry-forward looks
@@ -494,6 +508,102 @@ class TaxProfileServiceTest {
         ValidationException ex = assertThrows(ValidationException.class,
                 () -> taxProfileService.getOrCarryForward(user, 2024));
         assertTrue(ex.getMessage().contains("No prior tax profile"));
+    }
+
+    // ========== NEW: findLatestForUser / userHasAnyProfile / createForUser ==========
+
+    @Test
+    void findLatestForUser_userHasMultipleProfiles_returnsMostRecent() {
+        // Create two profiles for the same user across different years.
+        CreateTaxProfileRequest req2023 = buildRequest(
+                "Latest", "User", "latest@example.com", "Password123", "111000111",
+                "California", 2023, "SINGLE", 0);
+        TaxProfileResponse first = taxProfileService.createTaxProfile(req2023);
+
+        CreateTaxProfileRequest req2024 = buildRequest(
+                "Latest", "User", "latest@example.com", "Password123", "111000111",
+                "California", 2024, "MFJ", 1);
+        TaxProfileResponse second = taxProfileService.createTaxProfile(req2024);
+
+        var latest = taxProfileService.findLatestForUser(first.getUserId());
+        assertTrue(latest.isPresent());
+        // The most recent by createdAt is the second insertion.
+        assertEquals(second.getProfileId(), latest.get().getProfileId());
+    }
+
+    @Test
+    void findLatestForUser_userHasNoProfiles_returnsEmpty() {
+        var latest = taxProfileService.findLatestForUser(java.util.UUID.randomUUID());
+        assertFalse(latest.isPresent());
+    }
+
+    @Test
+    void userHasAnyProfile_userHasProfile_returnsTrue() {
+        CreateTaxProfileRequest req = buildRequest(
+                "Has", "Profile", "has@example.com", "Password123", "222000222",
+                "California", 2024, "SINGLE", 0);
+        TaxProfileResponse created = taxProfileService.createTaxProfile(req);
+
+        assertTrue(taxProfileService.userHasAnyProfile(created.getUserId()));
+    }
+
+    @Test
+    void userHasAnyProfile_userHasNoProfile_returnsFalse() {
+        assertFalse(taxProfileService.userHasAnyProfile(java.util.UUID.randomUUID()));
+    }
+
+    @Test
+    void createForUser_validRequest_persistsProfileWithCurrentYearAndIsEditableFalse() {
+        // Need an authenticated-style user to exist first.
+        User user = userRepository.save(new com.capstoneproject.entity.User(
+                "newuser@example.com", "$2a$10$abc", "New", "User", "ENC_SSN_NEW"));
+
+        CreateMyTaxProfileRequest req = new CreateMyTaxProfileRequest("CA", "SINGLE", 0);
+        TaxProfile profile = taxProfileService.createForUser(user.getUserId(), req);
+
+        assertEquals(java.time.Year.now().getValue(), profile.getTaxYear());
+        assertFalse(profile.isEditable());
+        assertEquals(FilingStatus.SINGLE, profile.getFilingStatus());
+        assertEquals("CA", profile.getHomeState().getStateCode());
+    }
+
+    @Test
+    void createForUser_unknownStateCode_throwsValidationException() {
+        User user = userRepository.save(new com.capstoneproject.entity.User(
+                "noState@example.com", "$2a$10$abc", "No", "State", "ENC_SSN_NS"));
+
+        CreateMyTaxProfileRequest req = new CreateMyTaxProfileRequest("ZZ", "SINGLE", 0);
+
+        ValidationException ex = assertThrows(ValidationException.class,
+                () -> taxProfileService.createForUser(user.getUserId(), req));
+        assertTrue(ex.getMessage().contains("Unknown home state code"));
+    }
+
+    @Test
+    void createForUser_invalidFilingStatus_throwsValidationException() {
+        User user = userRepository.save(new com.capstoneproject.entity.User(
+                "badFiling@example.com", "$2a$10$abc", "Bad", "Filing", "ENC_SSN_BF"));
+
+        // Bypass record-level @Pattern (which only fires via @Valid in the controller),
+        // so we can isolate service-level validation.
+        CreateMyTaxProfileRequest req = new CreateMyTaxProfileRequest("CA", "WIDOW", 0);
+
+        ValidationException ex = assertThrows(ValidationException.class,
+                () -> taxProfileService.createForUser(user.getUserId(), req));
+        assertTrue(ex.getMessage().contains("Invalid filing status"));
+    }
+
+    @Test
+    void createForUser_userAlreadyHasProfileForCurrentYear_throwsDuplicateProfileException() {
+        User user = userRepository.save(new com.capstoneproject.entity.User(
+                "dupYear@example.com", "$2a$10$abc", "Dup", "Year", "ENC_SSN_DY"));
+
+        CreateMyTaxProfileRequest req = new CreateMyTaxProfileRequest("CA", "SINGLE", 0);
+        taxProfileService.createForUser(user.getUserId(), req);
+
+        DuplicateProfileException ex = assertThrows(DuplicateProfileException.class,
+                () -> taxProfileService.createForUser(user.getUserId(), req));
+        assertTrue(ex.getMessage().contains("already exists"));
     }
 
     // ========== HELPER METHODS ==========

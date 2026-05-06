@@ -155,6 +155,67 @@ class TaxComputationServiceTest {
         assertTrue(result.totalTax().compareTo(BigDecimal.ZERO) > 0);
     }
 
+    /**
+     * When {@code state_tax_rules} has no row but brackets exist, service uses a synthetic rule
+     * (threshold days 0, no dependent exemption, FLAT vs MARGINAL from bracket count).
+     */
+    @Test
+    void testComputeTaxUsesSyntheticStateTaxRuleWhenRuleRowMissing() {
+        TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
+        profile.setDependentCount(2);
+
+        WorkDayEntry entry = new WorkDayEntry(profile, stateVA,
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31),
+                new BigDecimal("50000.00"), WorkType.ONSITE);
+
+        when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
+        when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
+        when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(List.of(
+                new FederalTaxBracket(FilingStatus.SINGLE, 2025,
+                        new BigDecimal("0"), new BigDecimal("11600"), new BigDecimal("0.10")),
+                new FederalTaxBracket(FilingStatus.SINGLE, 2025,
+                        new BigDecimal("11600"), new BigDecimal("47150"), new BigDecimal("0.12")),
+                new FederalTaxBracket(FilingStatus.SINGLE, 2025,
+                        new BigDecimal("47150"), new BigDecimal("100525"), new BigDecimal("0.22"))
+        ));
+        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.empty());
+        when(deductionRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE))
+                .thenReturn(Optional.of(new StateStandardDeduction(stateVA, FilingStatus.SINGLE, 2025, new BigDecimal("8000"))));
+        when(stateBracketRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE)).thenReturn(List.of(
+                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
+                        new BigDecimal("0"), new BigDecimal("3000"), new BigDecimal("0.02")),
+                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
+                        new BigDecimal("3000"), new BigDecimal("5000"), new BigDecimal("0.03")),
+                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
+                        new BigDecimal("5000"), new BigDecimal("17000"), new BigDecimal("0.05")),
+                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
+                        new BigDecimal("17000"), new BigDecimal("999999999"), new BigDecimal("0.0575"))
+        ));
+
+        TaxComputationResult result = service.computeTax(profileId);
+
+        assertEquals(1, result.states().size());
+        assertEquals("VA", result.states().get(0).stateCode());
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).dependentExemption()));
+    }
+
+    @Test
+    void testComputeTaxThrowsWhenStateTaxRuleAndBracketsBothMissing() {
+        TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
+        WorkDayEntry entry = new WorkDayEntry(profile, stateVA,
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 6, 30),
+                new BigDecimal("50000"), WorkType.ONSITE);
+
+        when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
+        when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
+        when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(simpleFederalBrackets());
+        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.empty());
+        when(stateBracketRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE))
+                .thenReturn(Collections.emptyList());
+
+        assertThrows(DataNotFoundException.class, () -> service.computeTax(profileId));
+    }
+
     @Test
     void testComputeTaxThrowsForMissingProfile() {
         when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.empty());

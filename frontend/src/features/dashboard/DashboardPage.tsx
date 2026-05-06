@@ -16,12 +16,8 @@ import { ErrorMessage } from './components/ErrorMessage';
 import { YearSelect } from './components/YearSelect';
 import { EmptyState } from './components/EmptyState';
 
-const CURRENT_YEAR = new Date().getFullYear();
-const EARLIEST_YEAR = 2023;
-const YEAR_OPTIONS: readonly number[] = Array.from(
-  { length: CURRENT_YEAR - EARLIEST_YEAR + 1 },
-  (_, i) => CURRENT_YEAR - i,
-);
+const DEFAULT_YEAR = 2026;
+const YEAR_OPTIONS: readonly number[] = [2026, 2027, 2028];
 
 export function DashboardPage() {
   const { user } = useAuth();

@@ -1,5 +1,5 @@
-// Shown when the user navigates to /dashboard without a profile id.
-// Until auth is wired up, profile id lives in the URL, so we direct the user
+// Shown when the user navigates to /dashboard without a user id.
+// Until auth is wired up, user id lives in the URL, so we direct the user
 // to open the parameterized URL.
 export function DashboardLanding() {
   return (
@@ -8,7 +8,7 @@ export function DashboardLanding() {
         <h1 className="text-xl font-semibold text-text-primary">Open your dashboard</h1>
         <p className="mt-2 text-sm text-text-secondary">
           Until sign-in is available, navigate directly to{' '}
-          <code className="text-accent-light">/dashboard/&lt;your-profile-id&gt;</code>.
+          <code className="text-accent-light">/dashboard/&lt;your-user-id&gt;</code>.
         </p>
       </div>
     </div>

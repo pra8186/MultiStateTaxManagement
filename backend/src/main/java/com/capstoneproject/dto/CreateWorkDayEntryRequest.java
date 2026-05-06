@@ -5,7 +5,7 @@ import java.util.UUID;
 
 public class CreateWorkDayEntryRequest {
 
-    private UUID profileId;
+    private UUID userId;
     private String homeState;
     private String startDate;
     private String endDate;
@@ -15,12 +15,12 @@ public class CreateWorkDayEntryRequest {
     public CreateWorkDayEntryRequest() {
     }
 
-    public UUID getProfileId() {
-        return profileId;
+    public UUID getUserId() {
+        return userId;
     }
 
-    public void setProfileId(UUID profileId) {
-        this.profileId = profileId;
+    public void setUserId(UUID userId) {
+        this.userId = userId;
     }
 
     public String getHomeState() {
