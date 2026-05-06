@@ -66,7 +66,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderPage();
     await user.type(screen.getByLabelText(/email/i), 'a@b.com');
-    await user.type(screen.getByLabelText(/password/i), 'Password123');
+    await user.type(screen.getByLabelText(/^password$/i), 'Password123');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(navigateMock).toHaveBeenCalledWith('/tax-profile', { replace: true });
@@ -84,7 +84,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderPage();
     await user.type(screen.getByLabelText(/email/i), 'a@b.com');
-    await user.type(screen.getByLabelText(/password/i), 'Password123');
+    await user.type(screen.getByLabelText(/^password$/i), 'Password123');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(navigateMock).toHaveBeenCalledWith('/dashboard', { replace: true });
@@ -102,7 +102,7 @@ describe('LoginPage', () => {
     const user = userEvent.setup();
     renderPage([{ pathname: '/login', state: { from: { pathname: '/reports' } } }]);
     await user.type(screen.getByLabelText(/email/i), 'a@b.com');
-    await user.type(screen.getByLabelText(/password/i), 'Password123');
+    await user.type(screen.getByLabelText(/^password$/i), 'Password123');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
 
     expect(navigateMock).toHaveBeenCalledWith('/reports', { replace: true });

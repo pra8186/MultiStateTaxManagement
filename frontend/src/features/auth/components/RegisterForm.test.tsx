@@ -37,7 +37,7 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(/first name/i), 'Alice');
   await user.type(screen.getByLabelText(/last name/i), 'Smith');
   await user.type(screen.getByLabelText(/email/i), 'alice@example.com');
-  await user.type(screen.getByLabelText(/password/i), 'password123');
+  await user.type(screen.getByLabelText(/^password$/i), 'password123');
   await user.type(screen.getByLabelText(/social security number/i), '123456789');
 }
 
@@ -75,7 +75,7 @@ describe('RegisterForm', () => {
     await user.type(screen.getByLabelText(/first name/i), 'Alice');
     await user.type(screen.getByLabelText(/last name/i), 'Smith');
     await user.type(screen.getByLabelText(/email/i), 'not-an-email');
-    await user.type(screen.getByLabelText(/password/i), 'password123');
+    await user.type(screen.getByLabelText(/^password$/i), 'password123');
     await user.type(screen.getByLabelText(/social security number/i), '123456789');
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
@@ -89,7 +89,7 @@ describe('RegisterForm', () => {
     await user.type(screen.getByLabelText(/first name/i), 'Alice');
     await user.type(screen.getByLabelText(/last name/i), 'Smith');
     await user.type(screen.getByLabelText(/email/i), 'alice@example.com');
-    await user.type(screen.getByLabelText(/password/i), 'abc');
+    await user.type(screen.getByLabelText(/^password$/i), 'abc');
     await user.type(screen.getByLabelText(/social security number/i), '123456789');
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
