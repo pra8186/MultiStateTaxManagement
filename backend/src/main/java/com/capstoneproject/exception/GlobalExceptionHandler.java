@@ -4,13 +4,17 @@ import com.capstoneproject.dto.ApiErrorResponse;
 import com.capstoneproject.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import java.util.stream.Collectors;
 
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -61,6 +65,41 @@ public class GlobalExceptionHandler {
                         "Validation Error", ex.getMessage()));
     }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> handleBeanValidation(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> fe.getDefaultMessage() == null ? fe.getField() : fe.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+        logger.warn("Bean validation error: {}", message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                        "Validation Error", message));
+    }
+
+    @ExceptionHandler(DuplicateEmailException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateEmail(DuplicateEmailException ex) {
+        logger.warn("Duplicate email: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(),
+                        "Duplicate Email", ex.getMessage()));
+    }
+
+    @ExceptionHandler(DuplicateSsnException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateSsn(DuplicateSsnException ex) {
+        logger.warn("Duplicate SSN: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(),
+                        "Duplicate SSN", ex.getMessage()));
+    }
+
+    @ExceptionHandler(DuplicateProfileException.class)
+    public ResponseEntity<ApiErrorResponse> handleDuplicateProfile(DuplicateProfileException ex) {
+        logger.warn("Duplicate tax profile: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(),
+                        "Duplicate Profile", ex.getMessage()));
+    }
+
     @ExceptionHandler(TaxProfileNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleProfileNotFound(TaxProfileNotFoundException ex) {
         logger.warn("Profile not found: {}", ex.getMessage());
@@ -80,6 +119,31 @@ public class GlobalExceptionHandler {
         logger.error("Tax computation failed: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ErrorResponse("Tax computation failed", ex.getMessage()));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex) {
+        logger.warn("Authentication failed: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorResponse(ex.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleMalformedRequest(HttpMessageNotReadableException ex) {
+        logger.warn("Malformed request body: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                        "Malformed Request",
+                        "Request body is invalid or could not be parsed."));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        logger.warn("Unhandled data integrity violation", ex);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(HttpStatus.CONFLICT.value(),
+                        "Data Conflict",
+                        "A data conflict prevented the request from being completed."));
     }
 
     @ExceptionHandler(Exception.class)

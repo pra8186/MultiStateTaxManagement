@@ -11,6 +11,11 @@ public class TaxProfileNotFoundException extends RuntimeException {
         this.profileId = profileId;
     }
 
+    public TaxProfileNotFoundException(String message) {
+        super(message);
+        this.profileId = null;
+    }
+
     public TaxProfileNotFoundException(UUID profileId, Throwable cause) {
         super("Tax profile not found: " + profileId, cause);
         this.profileId = profileId;

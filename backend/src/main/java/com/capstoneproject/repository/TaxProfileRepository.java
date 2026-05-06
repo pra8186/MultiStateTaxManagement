@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface TaxProfileRepository extends JpaRepository<TaxProfile, UUID> {
     Optional<TaxProfile> findByProfileId(UUID profileId);
+
+    Optional<TaxProfile> findFirstByUser_UserIdOrderByCreatedAtDesc(UUID userId);
 }

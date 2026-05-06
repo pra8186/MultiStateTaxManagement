@@ -168,4 +168,32 @@ class UserTest extends EntityTestBase {
         assertNotNull(found);
         assertEquals("user@example.com", found.getEmail());
     }
+
+    @Test
+    void getRole_fiveArgConstructor_defaultsToUSER() {
+        User user = new User("role@test.com", "hash123", "Role", "Default", "enc_ssn_role");
+
+        assertEquals(Role.USER, user.getRole());
+
+        em.persist(user);
+        em.flush();
+        em.clear();
+
+        User found = em.find(User.class, user.getUserId());
+        assertEquals(Role.USER, found.getRole());
+    }
+
+    @Test
+    void getRole_sixArgConstructorWithAdmin_persistsAdmin() {
+        User user = new User("admin@test.com", "hash123", "Admin", "User", "enc_ssn_admin", Role.ADMIN);
+
+        assertEquals(Role.ADMIN, user.getRole());
+
+        em.persist(user);
+        em.flush();
+        em.clear();
+
+        User found = em.find(User.class, user.getUserId());
+        assertEquals(Role.ADMIN, found.getRole());
+    }
 }

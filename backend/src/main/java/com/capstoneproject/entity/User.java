@@ -2,6 +2,8 @@ package com.capstoneproject.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -39,6 +41,10 @@ public class User {
     @Column(name = "ssn_encrypted", nullable = false, unique = true)
     private String ssnEncrypted;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 16)
+    private Role role = Role.USER;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -56,6 +62,12 @@ public class User {
         this.firstName = firstName;
         this.lastName = lastName;
         this.ssnEncrypted = ssnEncrypted;
+    }
+
+    public User(String email, String passwordHash, String firstName, String lastName,
+                String ssnEncrypted, Role role) {
+        this(email, passwordHash, firstName, lastName, ssnEncrypted);
+        this.role = role;
     }
 
     public UUID getUserId() {
@@ -100,6 +112,14 @@ public class User {
 
     public void setSsnEncrypted(String ssnEncrypted) {
         this.ssnEncrypted = ssnEncrypted;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
     }
 
     public LocalDateTime getCreatedAt() {
