@@ -6,6 +6,7 @@ import * as yup from 'yup';
 
 import { resetPassword } from '@/api/passwordResetApi';
 import { getApiErrorMessage } from '@/api/client';
+import { PasswordInput } from '@/components/PasswordInput';
 
 import { AuthLayout } from '../AuthLayout';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
@@ -112,9 +113,8 @@ export function ResetPasswordPage() {
           <label htmlFor="newPassword" className="block text-sm font-medium text-text-primary">
             New password
           </label>
-          <input
+          <PasswordInput
             id="newPassword"
-            type="password"
             autoComplete="new-password"
             aria-invalid={errors.newPassword ? 'true' : 'false'}
             {...register('newPassword')}
@@ -134,9 +134,8 @@ export function ResetPasswordPage() {
           <label htmlFor="confirmPassword" className="block text-sm font-medium text-text-primary">
             Confirm password
           </label>
-          <input
+          <PasswordInput
             id="confirmPassword"
-            type="password"
             autoComplete="new-password"
             aria-invalid={errors.confirmPassword ? 'true' : 'false'}
             {...register('confirmPassword')}

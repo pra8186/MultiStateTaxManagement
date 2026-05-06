@@ -6,6 +6,7 @@ import { registerSchema, type RegisterFormValues } from '../schemas/registerSche
 import { useRegister } from '../hooks/useRegister';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
 import { formatSsnDisplay, stripSsn } from '@/lib/ssnFormat';
+import { PasswordInput } from '@/components/PasswordInput';
 
 export function RegisterForm() {
   const {
@@ -103,9 +104,8 @@ export function RegisterForm() {
         <label htmlFor="password" className="block text-sm font-medium text-text-primary">
           Password
         </label>
-        <input
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="new-password"
           {...register('password')}
           className="mt-1 w-full rounded-sm border border-border bg-bg-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"

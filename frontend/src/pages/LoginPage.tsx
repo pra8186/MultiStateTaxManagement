@@ -7,6 +7,7 @@ import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/providers/AuthContext';
 import { isHttpStatus } from '@/api/client';
+import { PasswordInput } from '@/components/PasswordInput';
 
 interface LoginFormData {
   email: string;
@@ -102,9 +103,8 @@ export function LoginPage() {
             <label htmlFor="password" className="mb-1 block text-sm font-medium text-text-primary">
               Password
             </label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="current-password"
               {...register('password')}
               className="w-full rounded-lg border border-border bg-bg-body px-4 py-2.5 text-text-primary placeholder-text-secondary focus:border-accent-light focus:outline-none focus:ring-1 focus:ring-accent-light"
