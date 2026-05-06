@@ -480,6 +480,19 @@ class TaxProfileServiceTest {
     }
 
     @Test
+    void getOrCarryForward_carriedProfile_isEditableFalse() {
+        CreateTaxProfileRequest request = buildRequest(
+                "Editable", "Check", "editable@example.com", "Password123", "555555555",
+                "California", 2024, "SINGLE", 0);
+        TaxProfileResponse created = taxProfileService.createTaxProfile(request);
+
+        User user = userRepository.findById(created.getUserId()).orElseThrow();
+        TaxProfile carried = taxProfileService.getOrCarryForward(user, 2025);
+
+        assertFalse(carried.isEditable());
+    }
+
+    @Test
     void getOrCarryForwardShouldThrowWhenUserHasNoPriorProfile() {
         // Create a user without any tax profile by registering with year 2025
         // and then asking for an *earlier* year (2024). Carry-forward looks

@@ -217,4 +217,18 @@ class TaxProfileTest extends EntityTestBase {
         TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
         assertEquals("California", found.getHomeState().getStateName());
     }
+
+    @Test
+    void isEditable_defaultConstructor_returnsFalse() {
+        TaxProfile profile = new TaxProfile(user, state, 2025, FilingStatus.SINGLE);
+
+        assertEquals(false, profile.isEditable());
+
+        em.persist(profile);
+        em.flush();
+        em.clear();
+
+        TaxProfile found = em.find(TaxProfile.class, profile.getProfileId());
+        assertEquals(false, found.isEditable());
+    }
 }
