@@ -6,6 +6,7 @@ public record AuthResponse(
         UUID userId,
         String email,
         String firstName,
-        String lastName
+        String lastName,
+        boolean hasTaxProfile
 ) {
 }

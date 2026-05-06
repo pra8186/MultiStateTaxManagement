@@ -38,6 +38,7 @@ export interface AuthUser {
   email: string;
   firstName: string;
   lastName: string;
+  hasTaxProfile: boolean;
 }
 
 interface LoginPayload {

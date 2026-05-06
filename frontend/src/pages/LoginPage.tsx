@@ -37,8 +37,9 @@ export function LoginPage() {
   const onSubmit = async (data: LoginFormData) => {
     setIsSubmitting(true);
     try {
-      await login(data.email, data.password);
-      navigate(from, { replace: true });
+      const u = await login(data.email, data.password);
+      const target = u.hasTaxProfile ? from : '/tax-profile';
+      navigate(target, { replace: true });
     } catch (error: unknown) {
       if (isHttpStatus(error, 401)) {
         toast.error('Invalid email or password');
@@ -57,8 +58,9 @@ export function LoginPage() {
     }
     setIsSubmitting(true);
     try {
-      await googleLogin(response.credential);
-      navigate(from, { replace: true });
+      const u = await googleLogin(response.credential);
+      const target = u.hasTaxProfile ? from : '/tax-profile';
+      navigate(target, { replace: true });
     } catch (error: unknown) {
       if (isHttpStatus(error, 401)) {
         toast.error('No account found for this email. Please register first.');

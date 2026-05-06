@@ -2,11 +2,21 @@ package com.capstoneproject.controller;
 
 import com.capstoneproject.entity.Role;
 import com.capstoneproject.entity.User;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import java.util.Collections;
+import java.util.Optional;
+import java.util.UUID;
 import com.capstoneproject.exception.DuplicateEmailException;
 import com.capstoneproject.exception.DuplicateSsnException;
 import com.capstoneproject.exception.GlobalExceptionHandler;
 import com.capstoneproject.exception.ValidationException;
+import com.capstoneproject.repository.UserRepository;
+import com.capstoneproject.service.AuthService;
+import com.capstoneproject.service.TaxProfileService;
 import com.capstoneproject.service.UserService;
+import com.capstoneproject.util.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +49,18 @@ class AuthControllerTest {
 
     @MockBean
     private UserService userService;
+
+    @MockBean
+    private AuthService authService;
+
+    @MockBean
+    private TaxProfileService taxProfileService;
+
+    @MockBean
+    private JwtUtil jwtUtil;
+
+    @MockBean
+    private UserRepository userRepository;
 
     private Map<String, Object> validRequestBody() {
         Map<String, Object> body = new HashMap<>();
@@ -198,5 +220,74 @@ class AuthControllerTest {
         String lower = responseBody.toLowerCase();
         assert !lower.contains("password") : "response leaked password field: " + responseBody;
         assert !lower.contains("ssn") : "response leaked ssn field: " + responseBody;
+    }
+
+    @Test
+    void login_userWithExistingTaxProfile_returnsHasTaxProfileTrue() throws Exception {
+        User user = stubUser();
+        when(authService.authenticateWithEmail(any(), any())).thenReturn(user);
+        when(taxProfileService.userHasAnyProfile(user.getUserId())).thenReturn(true);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("email", "alice@example.com");
+        body.put("password", "Password123");
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasTaxProfile").value(true));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void me_userWithExistingTaxProfile_returnsHasTaxProfileTrue() throws Exception {
+        User user = stubUser();
+        UUID userId = UUID.randomUUID();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList()));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(taxProfileService.userHasAnyProfile(user.getUserId())).thenReturn(true);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/auth/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasTaxProfile").value(true));
+    }
+
+    @Test
+    void me_userWithoutTaxProfile_returnsHasTaxProfileFalse() throws Exception {
+        User user = stubUser();
+        UUID userId = UUID.randomUUID();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList()));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(taxProfileService.userHasAnyProfile(user.getUserId())).thenReturn(false);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/v1/auth/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasTaxProfile").value(false));
+    }
+
+    @Test
+    void login_userWithoutTaxProfile_returnsHasTaxProfileFalse() throws Exception {
+        User user = stubUser();
+        when(authService.authenticateWithEmail(any(), any())).thenReturn(user);
+        when(taxProfileService.userHasAnyProfile(user.getUserId())).thenReturn(false);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("email", "alice@example.com");
+        body.put("password", "Password123");
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasTaxProfile").value(false));
     }
 }
