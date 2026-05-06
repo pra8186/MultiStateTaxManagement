@@ -6,7 +6,7 @@ import com.capstoneproject.dto.CreateTaxProfileRequest;
 import com.capstoneproject.dto.StateOption;
 import com.capstoneproject.dto.TaxProfileResponse;
 import com.capstoneproject.entity.TaxProfile;
-import com.capstoneproject.exception.AuthenticationException;
+import com.capstoneproject.exception.AuthFailedException;
 import com.capstoneproject.exception.DuplicateProfileException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.StateRepository;
@@ -101,7 +101,7 @@ public class TaxProfileController {
     private UUID currentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof UUID userId)) {
-            throw new AuthenticationException("Not authenticated");
+            throw new AuthFailedException("Not authenticated");
         }
         return userId;
     }

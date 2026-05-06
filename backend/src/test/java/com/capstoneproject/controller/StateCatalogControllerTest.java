@@ -2,8 +2,10 @@ package com.capstoneproject.controller;
 
 import com.capstoneproject.dto.StateOptionResponse;
 import com.capstoneproject.service.StateCatalogService;
+import com.capstoneproject.util.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -16,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(StateCatalogController.class)
+@AutoConfigureMockMvc(addFilters = false)
 class StateCatalogControllerTest {
 
     @Autowired
@@ -23,6 +26,9 @@ class StateCatalogControllerTest {
 
     @MockitoBean
     private StateCatalogService stateCatalogService;
+
+    @MockitoBean
+    private JwtUtil jwtUtil;
 
     @Test
     void listStatesReturnsOrderedRows() throws Exception {
