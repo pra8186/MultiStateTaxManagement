@@ -35,6 +35,9 @@ class UserServiceRegistrationTest {
     @Mock
     private SsnEncryptionUtil ssnEncryptionUtil;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     @InjectMocks
     private UserService userService;
 
@@ -48,7 +51,8 @@ class UserServiceRegistrationTest {
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository, passwordEncoder, ssnEncryptionUtil);
+        userService = new UserService(userRepository, passwordEncoder, ssnEncryptionUtil,
+                emailVerificationService);
     }
 
     @Test

@@ -44,6 +44,10 @@ export function LoginPage() {
     } catch (error: unknown) {
       if (isHttpStatus(error, 401)) {
         toast.error('Invalid email or password');
+      } else if (isHttpStatus(error, 403)) {
+        // Email not verified — toast the reason, then bounce to the resend page.
+        toast.error('Please verify your email before signing in.');
+        navigate('/check-your-email', { state: { email: data.email } });
       } else {
         toast.error('Login failed. Please try again.');
       }

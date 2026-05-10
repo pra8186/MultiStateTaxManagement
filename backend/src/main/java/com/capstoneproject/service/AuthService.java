@@ -2,6 +2,7 @@ package com.capstoneproject.service;
 
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.AuthFailedException;
+import com.capstoneproject.exception.EmailNotVerifiedException;
 import com.capstoneproject.repository.UserRepository;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
@@ -46,6 +47,13 @@ public class AuthService {
 
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new AuthFailedException("Invalid email or password");
+        }
+
+        // Verify after credentials so attackers probing random emails can't tell
+        // a real-but-unverified account from an unknown one.
+        if (!user.isEmailVerified()) {
+            throw new EmailNotVerifiedException(
+                    "Please verify your email address before logging in.");
         }
 
         return user;

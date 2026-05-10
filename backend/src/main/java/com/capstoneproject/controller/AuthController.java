@@ -5,9 +5,11 @@ import com.capstoneproject.dto.GoogleLoginRequest;
 import com.capstoneproject.dto.LoginRequest;
 import com.capstoneproject.dto.RegisterRequest;
 import com.capstoneproject.dto.RegisterResponse;
+import com.capstoneproject.dto.ResendVerificationRequest;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.AuthFailedException;
 import com.capstoneproject.service.AuthService;
+import com.capstoneproject.service.EmailVerificationService;
 import com.capstoneproject.service.TaxProfileService;
 import com.capstoneproject.service.UserService;
 import com.capstoneproject.util.JwtUtil;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
@@ -43,17 +46,20 @@ public class AuthController {
     private final AuthService authService;
     private final UserService userService;
     private final TaxProfileService taxProfileService;
+    private final EmailVerificationService emailVerificationService;
     private final JwtUtil jwtUtil;
     private final boolean secureCookies;
 
     public AuthController(AuthService authService,
                           UserService userService,
                           TaxProfileService taxProfileService,
+                          EmailVerificationService emailVerificationService,
                           JwtUtil jwtUtil,
                           @Value("${app.cookie.secure:false}") boolean secureCookies) {
         this.authService = authService;
         this.userService = userService;
         this.taxProfileService = taxProfileService;
+        this.emailVerificationService = emailVerificationService;
         this.jwtUtil = jwtUtil;
         this.secureCookies = secureCookies;
     }
@@ -85,6 +91,20 @@ public class AuthController {
                                                     HttpServletResponse response) {
         User user = authService.authenticateWithGoogle(request.idToken());
         return handleSuccessfulAuth(user, response);
+    }
+
+    @GetMapping("/verify-email")
+    public ResponseEntity<Void> verifyEmail(@RequestParam("token") String token) {
+        emailVerificationService.verifyToken(token);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Void> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        emailVerificationService.resendVerificationEmail(request.email());
+        // Return 204 regardless of whether the email exists / is already verified.
+        // Mirrors the forgot-password flow's enumeration-resistant contract.
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/logout")

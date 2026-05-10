@@ -12,6 +12,8 @@ import { SignupPage } from '@/features/auth/pages/SignupPage';
 import { TaxProfilePage } from '@/features/taxProfile/pages/TaxProfilePage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
+import { CheckYourEmailPage } from '@/features/auth/pages/CheckYourEmailPage';
+import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
 import { WorkLogLanding } from '@/features/workLog/WorkLogLanding';
 
 const DashboardRoute = lazy(() =>
@@ -54,6 +56,8 @@ export const router = createBrowserRouter([
       { path: '/login', element: <LoginPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/check-your-email', element: <CheckYourEmailPage /> },
+      { path: '/verify-email', element: <VerifyEmailPage /> },
       {
         path: '/',
         element: (

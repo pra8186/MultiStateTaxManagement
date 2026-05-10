@@ -76,7 +76,7 @@ const VALID_PAYLOAD = {
 };
 
 describe('useRegister', () => {
-  it('onSuccess_navigatesToLogin', async () => {
+  it('onSuccess_navigatesToCheckYourEmailWithEmailState', async () => {
     mockedRegisterUser.mockResolvedValue({
       userId: 'u-1',
       email: 'alice@example.com',
@@ -90,7 +90,9 @@ describe('useRegister', () => {
     result.current.mutate(VALID_PAYLOAD);
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockNavigate).toHaveBeenCalledWith('/login');
+    expect(mockNavigate).toHaveBeenCalledWith('/check-your-email', {
+      state: { email: 'alice@example.com' },
+    });
     expect(mockedToastSuccess).toHaveBeenCalled();
   });
 

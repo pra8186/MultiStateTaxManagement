@@ -14,6 +14,7 @@ import com.capstoneproject.exception.GlobalExceptionHandler;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.service.AuthService;
+import com.capstoneproject.service.EmailVerificationService;
 import com.capstoneproject.service.TaxProfileService;
 import com.capstoneproject.service.UserService;
 import com.capstoneproject.util.JwtUtil;
@@ -57,6 +58,9 @@ class AuthControllerTest {
 
     @MockBean
     private TaxProfileService taxProfileService;
+
+    @MockBean
+    private EmailVerificationService emailVerificationService;
 
     @MockBean
     private JwtUtil jwtUtil;

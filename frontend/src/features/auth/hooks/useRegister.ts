@@ -51,9 +51,9 @@ export function useRegister(): UseMutationResult<RegisterResponse, RegisterError
         toast.error(err.message);
       }
     },
-    onSuccess: () => {
-      toast.success('Account created. Please sign in.');
-      navigate('/login');
+    onSuccess: (data) => {
+      toast.success('Account created. Check your email to verify it.');
+      navigate('/check-your-email', { state: { email: data.email } });
     },
   });
 }

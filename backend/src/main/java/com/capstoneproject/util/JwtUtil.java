@@ -16,22 +16,20 @@ import java.util.UUID;
 @Component
 public class JwtUtil {
 
+    private static final String VERIFICATION_PURPOSE = "email-verification";
+
     private final SecretKey signingKey;
+    private final SecretKey verificationSigningKey;
     private final long accessExpirationMs;
+    private final long verificationExpirationMs;
 
     private static final int MIN_SECRET_LENGTH = 32;
 
     public JwtUtil(JwtProperties props) {
-        if (props.secret() == null || props.secret().isBlank()) {
-            throw new IllegalStateException("JWT_SECRET is not configured. Set it in .env");
-        }
-        byte[] secretBytes = props.secret().getBytes(StandardCharsets.UTF_8);
-        if (secretBytes.length < MIN_SECRET_LENGTH) {
-            throw new IllegalStateException(
-                    "JWT_SECRET must be at least " + MIN_SECRET_LENGTH + " bytes");
-        }
-        this.signingKey = Keys.hmacShaKeyFor(secretBytes);
+        this.signingKey = buildKey(props.secret(), "JWT_SECRET");
+        this.verificationSigningKey = buildKey(props.verificationSecret(), "JWT_VERIFICATION_SECRET");
         this.accessExpirationMs = props.accessExpirationMs();
+        this.verificationExpirationMs = props.verificationExpirationMs();
     }
 
     public String generateAccessToken(UUID userId, String email) {
@@ -44,6 +42,19 @@ public class JwtUtil {
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(signingKey, Jwts.SIG.HS256)
+                .compact();
+    }
+
+    public String generateVerificationToken(UUID userId) {
+        Date now = new Date();
+        Date expiry = new Date(now.getTime() + verificationExpirationMs);
+
+        return Jwts.builder()
+                .subject(userId.toString())
+                .claim("purpose", VERIFICATION_PURPOSE)
+                .issuedAt(now)
+                .expiration(expiry)
+                .signWith(verificationSigningKey, Jwts.SIG.HS256)
                 .compact();
     }
 
@@ -73,6 +84,26 @@ public class JwtUtil {
         }
     }
 
+    /**
+     * Parses a verification token. Returns the claims only if the signature,
+     * expiry, and purpose claim all check out.
+     */
+    public Optional<Claims> parseVerificationClaims(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(verificationSigningKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+            if (!VERIFICATION_PURPOSE.equals(claims.get("purpose"))) {
+                return Optional.empty();
+            }
+            return Optional.of(claims);
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
     public boolean isValid(String token) {
         return parseClaims(token).isPresent();
     }
@@ -83,5 +114,17 @@ public class JwtUtil {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    private static SecretKey buildKey(String secret, String envVarName) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(envVarName + " is not configured. Set it in .env");
+        }
+        byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (secretBytes.length < MIN_SECRET_LENGTH) {
+            throw new IllegalStateException(
+                    envVarName + " must be at least " + MIN_SECRET_LENGTH + " bytes");
+        }
+        return Keys.hmacShaKeyFor(secretBytes);
     }
 }
