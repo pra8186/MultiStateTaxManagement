@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { PieChart as PieIcon } from 'lucide-react';
 
 import type { StateTax } from '@/api/computeApi';
 import { formatCurrency } from '@/lib/format';
 import {
   CHART_COLORS,
-  CHART_PALETTE,
   CHART_TOOLTIP_CONTENT_STYLE,
   CHART_TOOLTIP_ITEM_STYLE,
   CHART_TOOLTIP_LABEL_STYLE,
 } from '../chartTheme';
+import { colorForState } from '../stateColors';
 import { ChartCard } from './ChartCard';
 
 interface IncomeChartProps {
@@ -18,6 +19,7 @@ interface IncomeChartProps {
 
 interface Slice {
   name: string;
+  stateCode: string;
   value: number;
 }
 
@@ -26,12 +28,16 @@ export function IncomeChart({ states }: IncomeChartProps) {
     () =>
       states
         .filter((s) => s.stateIncome > 0)
-        .map((s) => ({ name: s.stateName, value: s.stateIncome })),
+        .map((s) => ({ name: s.stateName, stateCode: s.stateCode, value: s.stateIncome })),
     [states],
   );
 
   return (
-    <ChartCard title="Income by state" description="Share of gross income earned in each state.">
+    <ChartCard
+      title="Income by state"
+      description="Share of gross income earned in each state."
+      icon={<PieIcon className="h-4 w-4" aria-hidden />}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
@@ -44,7 +50,7 @@ export function IncomeChart({ states }: IncomeChartProps) {
             stroke={CHART_COLORS.bgCard}
           >
             {data.map((entry, index) => (
-              <Cell key={entry.name} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
+              <Cell key={entry.stateCode} fill={colorForState(entry.stateCode, index)} />
             ))}
           </Pie>
           <Tooltip

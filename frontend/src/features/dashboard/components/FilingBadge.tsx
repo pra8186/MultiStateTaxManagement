@@ -38,7 +38,7 @@ export function FilingBadge({ belowThreshold, bracketType }: FilingBadgeProps) {
   const { label, className } = VARIANT_STYLES[variant];
   return (
     <span
-      className={`inline-flex items-center rounded-sm px-2 py-0.5 text-xs font-medium ${className}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${className}`}
     >
       {label}
     </span>

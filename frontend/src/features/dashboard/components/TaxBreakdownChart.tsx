@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { BarChart3 } from 'lucide-react';
 
 import { formatCurrency } from '@/lib/format';
 import {
@@ -22,7 +23,11 @@ export function TaxBreakdownChart({ federalTax, totalStateTax }: TaxBreakdownCha
   ];
 
   return (
-    <ChartCard title="Tax breakdown" description="Federal versus combined state tax liability.">
+    <ChartCard
+      title="Tax breakdown"
+      description="Federal versus combined state tax liability."
+      icon={<BarChart3 className="h-4 w-4" aria-hidden />}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={CHART_COLORS.border} strokeDasharray="3 3" vertical={false} />

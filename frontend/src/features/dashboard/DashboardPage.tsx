@@ -1,6 +1,15 @@
 import { useMemo, useState } from 'react';
+import {
+  Building2,
+  Calendar,
+  FileCheck2,
+  Map,
+  Percent,
+  Wallet,
+} from 'lucide-react';
 
 import { isHttpStatus } from '@/api/client';
+import { CHART_COLORS } from './chartTheme';
 import { useAuth } from '@/providers/AuthContext';
 import { useComputeData } from '@/hooks/useComputeData';
 import { useLatestTaxProfile } from '@/features/taxProfile/hooks/useLatestTaxProfile';
@@ -166,18 +175,38 @@ export function DashboardPage(props: DashboardPageProps = {}) {
           label="Primary residence"
           value={data.homeStateCode}
           hint={stateNameFromCode(data.homeStateCode)}
+          icon={<Building2 className="h-4 w-4" aria-hidden />}
         />
-        <KpiCard label="States worked" value={formatNumber(data.states.length)} />
-        <KpiCard label="Days worked" value={formatNumber(kpis.totalDays)} />
-        <KpiCard label="States requiring filing" value={formatNumber(kpis.filingRequired)} />
+        <KpiCard
+          label="States worked"
+          value={formatNumber(data.states.length)}
+          icon={<Map className="h-4 w-4" aria-hidden />}
+        />
+        <KpiCard
+          label="Days worked"
+          value={formatNumber(kpis.totalDays)}
+          icon={<Calendar className="h-4 w-4" aria-hidden />}
+        />
+        <KpiCard
+          label="States requiring filing"
+          value={formatNumber(kpis.filingRequired)}
+          icon={<FileCheck2 className="h-4 w-4" aria-hidden />}
+        />
         <KpiCard
           label="Total tax liability"
           value={formatCurrency(data.totalTax, { precise: true })}
+          icon={<Wallet className="h-4 w-4" aria-hidden />}
+          accent={CHART_COLORS.accentLight}
         />
-        <KpiCard label="Effective rate" value={formatPercent(data.overallEffectiveRate)} />
+        <KpiCard
+          label="Effective rate"
+          value={formatPercent(data.overallEffectiveRate)}
+          icon={<Percent className="h-4 w-4" aria-hidden />}
+          accent={CHART_COLORS.green}
+        />
       </section>
 
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <section className="mt-2 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <IncomeChart states={data.states} />
         <TaxBreakdownChart
           federalTax={data.federal.totalFederalTax}
