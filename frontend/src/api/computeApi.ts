@@ -1,4 +1,5 @@
 import { apiClient } from '@/api/client';
+import { normalizeComputeResponse } from '@/lib/normalizeComputeResponse';
 
 export type BracketType = 'MARGINAL' | 'FLAT' | 'NONE';
 export type FilingStatus = 'SINGLE' | 'MFJ' | 'MFS' | 'HOH';
@@ -13,6 +14,7 @@ export interface StateTax {
   stateCode: string;
   stateName: string;
   stateIncome: number;
+  stateIncomeRaw?: number;
   daysWorked: number;
   bracketType: BracketType;
   standardDeduction: number;
@@ -52,5 +54,5 @@ export async function getCompute(userId: string, year: number): Promise<ComputeR
   const { data } = await apiClient.get<ComputeResult>('/api/v1/compute', {
     params: { userId, year },
   });
-  return data;
+  return normalizeComputeResponse(data);
 }

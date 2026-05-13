@@ -1,5 +1,6 @@
 import type { StateTax } from '@/api/computeApi';
 import { formatCurrency, formatPercent, formatNumber } from '@/lib/format';
+import { colorForState } from '../stateColors';
 import { FilingBadge } from './FilingBadge';
 
 interface StateDetailsTableProps {
@@ -8,7 +9,7 @@ interface StateDetailsTableProps {
 
 export function StateDetailsTable({ states }: StateDetailsTableProps) {
   return (
-    <div className="overflow-hidden rounded border border-border bg-bg-card">
+    <div className="overflow-hidden rounded border border-border bg-bg-card shadow-sm">
       <div className="border-b border-border px-5 py-4">
         <h3 className="text-sm font-semibold text-text-primary">State details</h3>
         <p className="text-xs text-text-secondary">
@@ -40,11 +41,25 @@ export function StateDetailsTable({ states }: StateDetailsTableProps) {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {states.map((s) => (
-              <tr key={s.stateCode} className="hover:bg-bg-card-hover">
+            {states.map((s, index) => (
+              <tr
+                key={s.stateCode}
+                className={`transition-colors hover:bg-bg-card-hover ${
+                  index % 2 === 1 ? 'bg-bg-card-hover/40' : ''
+                }`}
+              >
                 <td className="px-5 py-3">
-                  <div className="font-medium text-text-primary">{s.stateName}</div>
-                  <div className="text-xs text-text-muted">{s.stateCode}</div>
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden
+                      className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                      style={{ backgroundColor: colorForState(s.stateCode, index) }}
+                    />
+                    <div>
+                      <div className="font-medium text-text-primary">{s.stateName}</div>
+                      <div className="text-xs text-text-muted">{s.stateCode}</div>
+                    </div>
+                  </div>
                 </td>
                 <td className="px-5 py-3 text-text-secondary">{formatNumber(s.daysWorked)}</td>
                 <td className="px-5 py-3 text-text-secondary">{formatCurrency(s.stateIncome)}</td>
