@@ -25,7 +25,7 @@ variables:
 .ecr_login:
   image: docker:27-cli
   tags:
-    - docker-ci
+    - backend
   before_script:
     - docker run --rm
         -e AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"
