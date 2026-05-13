@@ -1,0 +1,89 @@
+stages:
+  - build
+
+variables:
+  AWS_ACCOUNT_ID: "143985719057"
+  AWS_REGION: "us-east-1"
+  ECR_REGISTRY: "143985719057.dkr.ecr.us-east-1.amazonaws.com"
+
+  # Frontend build-time envs (Vite inlines these into the bundle).
+  # These get real values once CloudFront is deployed (Phase 8).
+  VITE_API_BASE_URL: "https://placeholder.cloudfront.net"
+  VITE_GOOGLE_CLIENT_ID: "placeholder.apps.googleusercontent.com"
+
+  # S3 bucket that hosts the frontend static files. Gets a real value in Phase 7.
+  FRONTEND_S3_BUCKET: "placeholder-set-in-phase-7"
+
+# Shared template: any job extending it logs in to ECR before running.
+# - image:    docker:27-cli (matches host daemon API, sidesteps `client too old` error)
+# - registry: amazon/aws-cli from Docker Hub (public.ecr.aws is blocked on this runner)
+# - runner:   dockerrunner-tagged (#100); has a host Docker daemon, no dind needed
+.ecr_login:
+  image: docker:27-cli
+  tags:
+    - dockerrunner
+  before_script:
+    - docker run --rm
+        -e AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"
+        -e AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY"
+        -e AWS_DEFAULT_REGION="$AWS_REGION"
+        amazon/aws-cli:latest
+        ecr get-login-password --region "$AWS_REGION"
+      | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+build-backend:
+  extends: .ecr_login
+  stage: build
+  script:
+    - cd backend
+    - docker build
+        -t "$ECR_REGISTRY/cap-backend:latest"
+        -t "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$ECR_REGISTRY/cap-backend:latest"
+    - docker push "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA"
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+    - when: manual
+      allow_failure: true
+
+build-frontend:
+  extends: .ecr_login
+  stage: build
+  script:
+    - cd frontend
+    - docker build
+        --build-arg VITE_API_BASE_URL="$VITE_API_BASE_URL"
+        --build-arg VITE_GOOGLE_CLIENT_ID="$VITE_GOOGLE_CLIENT_ID"
+        -t "$ECR_REGISTRY/cap-frontend:latest"
+        -t "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$ECR_REGISTRY/cap-frontend:latest"
+    - docker push "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA"
+    # Extract built dist/ from the image and sync to S3.
+    # Volume mounts misbehave on this runner, so we docker-cp INTO a long-lived
+    # aws-cli container and exec the sync from there.
+    - |
+      if [ "$FRONTEND_S3_BUCKET" = "placeholder-set-in-phase-7" ]; then
+        echo "FRONTEND_S3_BUCKET not configured yet — skipping S3 sync.";
+        exit 0;
+      fi
+    - FE_CONTAINER=$(docker create "$ECR_REGISTRY/cap-frontend:latest")
+    - docker cp "$FE_CONTAINER:/usr/share/nginx/html/." ./dist
+    - docker rm "$FE_CONTAINER"
+    - ls -la ./dist
+    - AWS_CONTAINER=$(docker run -d
+        -e AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"
+        -e AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY"
+        -e AWS_DEFAULT_REGION="$AWS_REGION"
+        --entrypoint sleep
+        amazon/aws-cli:latest 600)
+    - docker cp ./dist/. "$AWS_CONTAINER:/dist/"
+    - docker exec "$AWS_CONTAINER" aws s3 sync /dist "s3://$FRONTEND_S3_BUCKET/" --delete
+    - docker rm -f "$AWS_CONTAINER"
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+    - when: manual
+      allow_failure: true
