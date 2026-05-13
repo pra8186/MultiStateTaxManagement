@@ -2,6 +2,10 @@ stages:
   - build
 
 variables:
+  # Force a fresh clone each job to avoid stale .git/shallow.lock if a prior
+  # run was killed mid-checkout on a persistent runner.
+  GIT_STRATEGY: clone
+
   AWS_ACCOUNT_ID: "143985719057"
   AWS_REGION: "us-east-1"
   ECR_REGISTRY: "143985719057.dkr.ecr.us-east-1.amazonaws.com"
@@ -21,7 +25,7 @@ variables:
 .ecr_login:
   image: docker:27-cli
   tags:
-    - aws-ec2-runneranything
+    - docker-ci
   before_script:
     - docker run --rm
         -e AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"
