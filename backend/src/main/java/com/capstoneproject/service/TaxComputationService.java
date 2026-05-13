@@ -92,7 +92,13 @@ public class TaxComputationService {
 
         TaxProfile profile = taxProfileRepoV1.findByUserAndTaxYear(user, year)
                 .orElseThrow(() -> new TaxProfileNotFoundException(
-                        "No tax profile found for year " + year));
+                        "No tax profile found for tax year " + year + "."));
+
+        if (workDayEntryRepo.findByTaxProfileId(profile.getProfileId()).isEmpty()) {
+            throw new DataNotFoundException(
+                    "No work day entries logged for tax year " + year
+                            + ". Add work days to see your tax computation.");
+        }
 
         return computeTax(profile.getProfileId());
     }
@@ -112,7 +118,9 @@ public class TaxComputationService {
             // Step 2: Load and group work day entries by state
             List<WorkDayEntry> allEntries = workDayEntryRepo.findByTaxProfileId(profileId);
             if (allEntries.isEmpty()) {
-                throw new TaxComputationException("No work day entries found for profile: " + profileId);
+                throw new DataNotFoundException(
+                        "No work day entries logged for this tax profile. "
+                                + "Add work days to see your tax computation.");
             }
             Map<String, List<WorkDayEntry>> entriesByState = groupEntriesByState(allEntries);
 
@@ -123,8 +131,11 @@ public class TaxComputationService {
             // Step 4: Compute federal tax
             List<FederalTaxBracket> federalBrackets = federalBracketRepo.findByYearAndStatus(taxYear, filingStatus);
             if (federalBrackets.isEmpty()) {
-                throw new DataNotFoundException(
-                        "No federal tax brackets found for year: " + taxYear + ", status: " + filingStatus);
+                logger.error("Missing federal tax brackets for year {} and filing status {}",
+                        taxYear, filingStatus);
+                throw new TaxComputationException(
+                        "Tax data is unavailable for tax year " + taxYear
+                                + ". Please contact support.");
             }
             FederalTaxDetail federalDetail = buildFederalDetail(totalGrossIncome, federalBrackets);
 
