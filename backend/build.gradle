@@ -76,7 +76,6 @@ test {
 tasks.named('bootRun') {
     standardInput = System.in
     mainClass='com.capstoneproject.CapstoneProjectApplication'
-    systemProperty 'spring.profiles.active', 'console'
 }
 tasks.register('runDemo', JavaExec) {
     group = 'application'
