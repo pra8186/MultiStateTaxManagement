@@ -1,8 +1,12 @@
 stages:
-  - build
+  - build-backend
+  - build-frontend
 
 variables:
+  # Force clone + give each job a unique working dir to avoid the two parallel
+  # jobs trampling each other on this shared shell-executor host.
   GIT_STRATEGY: clone
+  GIT_CLONE_PATH: $CI_BUILDS_DIR/$CI_PROJECT_PATH_SLUG/$CI_JOB_ID
 
   AWS_ACCOUNT_ID: "143985719057"
   AWS_REGION: "us-east-1"
@@ -30,7 +34,7 @@ variables:
 
 build-backend:
   extends: .shell_ecr
-  stage: build
+  stage: build-backend
   script:
     - cd backend
     - docker build
@@ -47,7 +51,7 @@ build-backend:
 
 build-frontend:
   extends: .shell_ecr
-  stage: build
+  stage: build-frontend
   script:
     - cd frontend
     - docker build
