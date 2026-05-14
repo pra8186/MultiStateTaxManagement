@@ -17,8 +17,8 @@ variables:
   VITE_API_BASE_URL: "https://placeholder.cloudfront.net"
   VITE_GOOGLE_CLIENT_ID: "placeholder.apps.googleusercontent.com"
 
-  # S3 bucket for the frontend static files. Set this in Phase 7.
-  FRONTEND_S3_BUCKET: "placeholder-set-in-phase-7"
+  # S3 bucket for the frontend static files (served via CloudFront).
+  FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
 
 # Shell-executor runner (#63 aws-ec2-runneranything) — runs scripts directly on
 # the runner host's bash. Host has docker + aws + git pre-installed (it's an
