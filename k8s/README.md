@@ -10,11 +10,16 @@ Deploy **PostgreSQL**, **Spring Boot backend**, and **Vite/nginx frontend** with
   - `capstone-backend:latest` (from `backend/Dockerfile`)
   - `capstone-frontend:latest` (from `frontend/Dockerfile`)
 
-## 1. Secrets from `.env`
+## 1. Secrets and cluster layout
 
-Kustomize loads **`k8s/secrets.env`** (gitignored — never commit real credentials).
+Kustomize loads:
 
-You can maintain it manually or copy from the repo root:
+- **`k8s/secrets.env`** (gitignored) → Secret `capstone-env` — credentials, JWT, mail, `VITE_*`, `APP_*` URLs, etc.
+- **`k8s/cluster-config.env`** (committed) → ConfigMap `capstone-cluster` — **non-secret** ports, `INGRESS_HOST`, `K8S_DB_URL`, Postgres host/port for probes and `kubectl kustomize` **replacements** (Ingress + Service + container ports).
+
+Keep **`cluster-config.env`** aligned with the same port/host values you use in **`.env`** / **`k8s/secrets.env`** (e.g. `APP_PORT`, `INGRESS_HOST`, `K8S_DB_URL`).
+
+You can maintain **`k8s/secrets.env`** manually or copy from the repo root:
 
 ```bash
 cp ../.env k8s/secrets.env
@@ -30,7 +35,7 @@ APP_CORS_ALLOWED_ORIGINS=http://localhost:5173,http://capstone.local
 
 The Ingress uses host **`capstone.local`**. The browser origin must appear in **`APP_CORS_ALLOWED_ORIGINS`** (with credentials, `*` is not allowed).
 
-`DB_URL` in the file is **ignored** by the backend Deployment: the pod sets `DB_URL` to the in-cluster `postgres` service.
+The backend pod loads **`DB_URL` from ConfigMap key `K8S_DB_URL`** (in-cluster Postgres). The `DB_URL` value inside **`secrets.env`** is for local Spring only and is not used by the Kubernetes backend Deployment.
 
 ### Health checks (probes)
 
@@ -141,12 +146,13 @@ kubectl delete pods --all -n capstone
 |------|---------|
 | `namespace.yaml` | Namespace `capstone` |
 | `postgres-pvc.yaml` | PVC for Postgres data |
-| `postgres.yaml` | Postgres Deployment + Service (`postgres:5432`) |
-| `backend.yaml` | API Deployment + Service; `DB_URL` → in-cluster Postgres |
+| `postgres.yaml` | Postgres Deployment + Service (port from `cluster-config.env` via replacements) |
+| `backend.yaml` | API Deployment + Service; `DB_URL` from ConfigMap `K8S_DB_URL` |
 | `frontend.yaml` | SPA Deployment + Service |
-| `ingress.yaml` | `capstone.local`: `/api` → backend, `/` → frontend |
-| `kustomization.yaml` | Bundles resources + `Secret` from `secrets.env` |
-| `secrets.env.example` | Template for required keys |
+| `ingress.yaml` | Ingress host and backend/frontend service ports from `cluster-config.env` |
+| `kustomization.yaml` | Secret + ConfigMap generators and replacements |
+| `cluster-config.env` | Non-secret ports / `INGRESS_HOST` / `K8S_DB_URL` → ConfigMap + kustomize replacements |
+| `secrets.env.example` | Template for `secrets.env` (copy to `secrets.env`, gitignored) |
 
 ## Troubleshooting
 

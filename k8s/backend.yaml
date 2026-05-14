@@ -19,11 +19,14 @@ spec:
       initContainers:
         - name: wait-for-postgres
           image: busybox:1.36
+          envFrom:
+            - configMapRef:
+                name: capstone-cluster
           command:
             - sh
             - -c
             - |
-              until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done
+              until nc -z "$POSTGRES_HOST" "$POSTGRES_SERVICE_PORT"; do echo waiting for postgres; sleep 2; done
       containers:
         - name: backend
           image: capstone-backend:latest
@@ -34,14 +37,14 @@ spec:
           envFrom:
             - secretRef:
                 name: capstone-env
+            - configMapRef:
+                name: capstone-cluster
           env:
-            # In-cluster DB (overrides DB_URL from .env which typically points at localhost)
             - name: DB_URL
-              value: jdbc:postgresql://postgres:5432/postgres?currentSchema=capstone
-            - name: APP_PORT
-              value: "8080"
-            - name: SERVER_PORT
-              value: "8080"
+              valueFrom:
+                configMapKeyRef:
+                  name: capstone-cluster
+                  key: K8S_DB_URL
             - name: SPRING_PROFILES_ACTIVE
               value: docker
           startupProbe:

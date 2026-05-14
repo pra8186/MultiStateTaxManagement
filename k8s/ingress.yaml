@@ -1,5 +1,5 @@
-# Routes /api to Spring Boot and / to the Vite SPA so the browser uses one origin
-# (required for httpOnly cookie auth with SameSite cookies).
+# Routes /api to Spring Boot and / to the Vite SPA (same browser origin for cookies).
+# Host and service port numbers are replaced at build time from cluster-config.env via kustomization replacements.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
