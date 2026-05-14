@@ -1,0 +1,29 @@
+# Routes /api to Spring Boot and / to the Vite SPA so the browser uses one origin
+# (required for httpOnly cookie auth with SameSite cookies).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: capstone
+  namespace: capstone
+  labels:
+    app.kubernetes.io/name: capstone-ingress
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: capstone.local
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 5173
