@@ -2,41 +2,34 @@ stages:
   - build
 
 variables:
-  # Force a fresh clone each job to avoid stale .git/shallow.lock if a prior
-  # run was killed mid-checkout on a persistent runner.
   GIT_STRATEGY: clone
 
   AWS_ACCOUNT_ID: "143985719057"
   AWS_REGION: "us-east-1"
   ECR_REGISTRY: "143985719057.dkr.ecr.us-east-1.amazonaws.com"
 
-  # Frontend build-time envs (Vite inlines these into the bundle).
-  # These get real values once CloudFront is deployed (Phase 8).
+  # Frontend build-time envs (Vite bakes these into the bundle).
+  # Update VITE_API_BASE_URL to the CloudFront URL in Phase 8.
   VITE_API_BASE_URL: "https://placeholder.cloudfront.net"
   VITE_GOOGLE_CLIENT_ID: "placeholder.apps.googleusercontent.com"
 
-  # S3 bucket that hosts the frontend static files. Gets a real value in Phase 7.
+  # S3 bucket for the frontend static files. Set this in Phase 7.
   FRONTEND_S3_BUCKET: "placeholder-set-in-phase-7"
 
-# Shared template: any job extending it logs in to ECR before running.
-# - image:    docker:27-cli (matches host daemon API, sidesteps `client too old` error)
-# - registry: amazon/aws-cli from Docker Hub (public.ecr.aws is blocked on this runner)
-# - runner:   dockerrunner-tagged (#100); has a host Docker daemon, no dind needed
-.ecr_login:
-  image: docker:27-cli
+# Shell-executor runner (#63 aws-ec2-runneranything) — runs scripts directly on
+# the runner host's bash. Host has docker + aws + git pre-installed (it's an
+# EC2 in the same VPC family, so no public.ecr.aws TLS problems).
+.shell_ecr:
   tags:
-    - dockerrunner
+    - aws-ec2-runneranything
   before_script:
-    - docker run --rm
-        -e AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"
-        -e AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY"
-        -e AWS_DEFAULT_REGION="$AWS_REGION"
-        amazon/aws-cli:latest
-        ecr get-login-password --region "$AWS_REGION"
-      | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+    # Diagnostic — confirm what's on the host before we try to use it.
+    - docker version || { echo "docker not on host"; exit 1; }
+    - aws --version || { echo "aws CLI not on host"; exit 1; }
+    - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
 build-backend:
-  extends: .ecr_login
+  extends: .shell_ecr
   stage: build
   script:
     - cd backend
@@ -53,7 +46,7 @@ build-backend:
       allow_failure: true
 
 build-frontend:
-  extends: .ecr_login
+  extends: .shell_ecr
   stage: build
   script:
     - cd frontend
@@ -64,27 +57,18 @@ build-frontend:
         -t "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA" .
     - docker push "$ECR_REGISTRY/cap-frontend:latest"
     - docker push "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA"
-    # Extract built dist/ from the image and sync to S3.
-    # Volume mounts misbehave on this runner, so we docker-cp INTO a long-lived
-    # aws-cli container and exec the sync from there.
+    # Extract dist/ from the image and sync to S3 (skipped until Phase 7 sets the bucket).
     - |
       if [ "$FRONTEND_S3_BUCKET" = "placeholder-set-in-phase-7" ]; then
-        echo "FRONTEND_S3_BUCKET not configured yet — skipping S3 sync.";
+        echo "FRONTEND_S3_BUCKET not configured — skipping S3 sync.";
         exit 0;
       fi
     - FE_CONTAINER=$(docker create "$ECR_REGISTRY/cap-frontend:latest")
+    - rm -rf ./dist && mkdir -p ./dist
     - docker cp "$FE_CONTAINER:/usr/share/nginx/html/." ./dist
     - docker rm "$FE_CONTAINER"
     - ls -la ./dist
-    - AWS_CONTAINER=$(docker run -d
-        -e AWS_ACCESS_KEY_ID="$AWS_ACCESS_KEY_ID"
-        -e AWS_SECRET_ACCESS_KEY="$AWS_SECRET_ACCESS_KEY"
-        -e AWS_DEFAULT_REGION="$AWS_REGION"
-        --entrypoint sleep
-        amazon/aws-cli:latest 600)
-    - docker cp ./dist/. "$AWS_CONTAINER:/dist/"
-    - docker exec "$AWS_CONTAINER" aws s3 sync /dist "s3://$FRONTEND_S3_BUCKET/" --delete
-    - docker rm -f "$AWS_CONTAINER"
+    - aws s3 sync ./dist "s3://$FRONTEND_S3_BUCKET/" --delete
   rules:
     - changes:
         - frontend/**/*
