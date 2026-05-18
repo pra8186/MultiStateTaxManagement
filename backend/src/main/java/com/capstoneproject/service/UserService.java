@@ -7,6 +7,8 @@ import com.capstoneproject.exception.DuplicateSsnException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.util.SsnEncryptionUtil;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +30,28 @@ public class UserService {
     private final BCryptPasswordEncoder passwordEncoder;
     private final SsnEncryptionUtil ssnEncryptionUtil;
 
+    // Tracks new user registrations. Failure reason split by tag so Grafana can show
+    // duplicate email vs duplicate SSN vs validation errors separately.
+    private final Counter registerSuccessCounter;
+    private final Counter registerFailureCounter;
+
     public UserService(UserRepository userRepository,
                        BCryptPasswordEncoder passwordEncoder,
-                       SsnEncryptionUtil ssnEncryptionUtil) {
+                       SsnEncryptionUtil ssnEncryptionUtil,
+                       MeterRegistry meterRegistry) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.ssnEncryptionUtil = ssnEncryptionUtil;
+
+        this.registerSuccessCounter = Counter.builder("statetrack.auth.register")
+                .tag("result", "success")
+                .description("Successful user registrations")
+                .register(meterRegistry);
+
+        this.registerFailureCounter = Counter.builder("statetrack.auth.register")
+                .tag("result", "failure")
+                .description("Failed user registrations (duplicate email, duplicate SSN, validation)")
+                .register(meterRegistry);
     }
 
     @Transactional
@@ -45,9 +63,16 @@ public class UserService {
 
     @Transactional
     public User register(RegisterRequest request) {
-        return registerInternal(
-                request.email(), request.firstName(), request.lastName(),
-                request.password(), request.ssn());
+        try {
+            User user = registerInternal(
+                    request.email(), request.firstName(), request.lastName(),
+                    request.password(), request.ssn());
+            registerSuccessCounter.increment();
+            return user;
+        } catch (DuplicateEmailException | DuplicateSsnException | ValidationException e) {
+            registerFailureCounter.increment();
+            throw e;
+        }
     }
 
     private User registerInternal(String email, String firstName, String lastName,

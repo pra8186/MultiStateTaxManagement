@@ -30,6 +30,9 @@ import com.capstoneproject.repository.TaxProfileRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.repository.WorkDayEntryRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -65,6 +68,18 @@ public class TaxComputationService {
     private final StateStandardDeductionRepository deductionRepo;
     private final ReciprocityAgreementRepository reciprocityRepo;
 
+    // Tracks total number of completed tax computations. Visible in Grafana as
+    // statetrack_tax_compute_total — used to see usage volume over time.
+    private final Counter computeSuccessCounter;
+
+    // Tracks computations that failed due to known business errors (missing profile,
+    // missing work entries, missing brackets). Helps detect data quality issues.
+    private final Counter computeFailureCounter;
+
+    // Measures end-to-end time of computeTax(). ADOT ships this to AMP and Grafana
+    // shows p95/p99 latency — the primary SLO metric for the compute endpoint.
+    private final Timer computeTimer;
+
     public TaxComputationService(TaxProfileRepository taxProfileRepo,
                                  TaxProfileRepositoryV1 taxProfileRepoV1,
                                  UserRepository userRepository,
@@ -73,7 +88,8 @@ public class TaxComputationService {
                                  StateTaxBracketRepository stateBracketRepo,
                                  StateTaxRuleRepository stateTaxRuleRepo,
                                  StateStandardDeductionRepository deductionRepo,
-                                 ReciprocityAgreementRepository reciprocityRepo) {
+                                 ReciprocityAgreementRepository reciprocityRepo,
+                                 MeterRegistry meterRegistry) {
         this.taxProfileRepo = taxProfileRepo;
         this.taxProfileRepoV1 = taxProfileRepoV1;
         this.userRepository = userRepository;
@@ -83,6 +99,20 @@ public class TaxComputationService {
         this.stateTaxRuleRepo = stateTaxRuleRepo;
         this.deductionRepo = deductionRepo;
         this.reciprocityRepo = reciprocityRepo;
+
+        this.computeSuccessCounter = Counter.builder("statetrack.tax.compute")
+                .tag("result", "success")
+                .description("Number of successfully completed tax computations")
+                .register(meterRegistry);
+
+        this.computeFailureCounter = Counter.builder("statetrack.tax.compute")
+                .tag("result", "failure")
+                .description("Number of tax computations that failed with a business error")
+                .register(meterRegistry);
+
+        this.computeTimer = Timer.builder("statetrack.tax.compute.duration")
+                .description("End-to-end duration of the tax computation")
+                .register(meterRegistry);
     }
 
     @Transactional(readOnly = true)
@@ -100,6 +130,13 @@ public class TaxComputationService {
     @Transactional(readOnly = true)
     public TaxComputationResult computeTax(UUID profileId) {
         logger.info("Starting tax computation for profile: {}", profileId);
+        // Timer.record wraps the entire method body. The duration is published to
+        // /actuator/prometheus as statetrack_tax_compute_duration_seconds and then
+        // shipped to AMP by the ADOT sidecar for p95/p99 latency dashboards.
+        return computeTimer.record(() -> computeTaxInternal(profileId));
+    }
+
+    private TaxComputationResult computeTaxInternal(UUID profileId) {
         try {
             // Step 1: Load profile
             TaxProfile profile = taxProfileRepo.findByProfileId(profileId)
@@ -265,6 +302,7 @@ public class TaxComputationService {
                     : BigDecimal.ZERO;
 
             logger.info("Tax computation complete for profile: {}. Total tax: {}", profileId, totalTax);
+            computeSuccessCounter.increment();
 
             return new TaxComputationResult(
                     profileId, taxYear, filingStatus.name(), homeStateCode, dependentCount,
@@ -273,9 +311,13 @@ public class TaxComputationService {
                     totalStateTaxAfterCredits, totalTax, overallEffectiveRate);
 
         } catch (TaxProfileNotFoundException | DataNotFoundException | TaxComputationException e) {
+            // Known business errors — data missing or computation impossible.
+            // Counted separately so alerts can fire when failure rate rises.
+            computeFailureCounter.increment();
             throw e;
         } catch (RuntimeException e) {
             logger.error("Unexpected error during tax computation for profile: {}", profileId, e);
+            computeFailureCounter.increment();
             throw new TaxComputationException("Tax computation failed for profile: " + profileId, e);
         }
     }
