@@ -1,0 +1,78 @@
+stages:
+  - build-backend
+  - build-frontend
+
+variables:
+  GIT_STRATEGY: clone
+
+  AWS_ACCOUNT_ID: "143985719057"
+  AWS_REGION: "us-east-1"
+  ECR_REGISTRY: "143985719057.dkr.ecr.us-east-1.amazonaws.com"
+
+  VITE_API_BASE_URL: "https://dqbfpgioyfqvp.cloudfront.net"
+  VITE_GOOGLE_CLIENT_ID: "250471463606-266m9r96drb704a1t7l7vt2q3a9vlt7e.apps.googleusercontent.com"
+
+  FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
+
+.shell_ecr:
+  tags:
+    - aws-ec2-runneranything
+  before_script:
+    - docker version || { echo "docker not on host"; exit 1; }
+    - aws --version || { echo "aws CLI not on host"; exit 1; }
+    - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+build-backend:
+  extends: .shell_ecr
+  stage: build-backend
+  script:
+    - cd backend
+    - docker build
+        -t "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA"
+    # Only push :latest from main so feature branches never overwrite the
+    # production image. Each branch gets its own SHA-tagged image in ECR.
+    - |
+      if [ "$CI_COMMIT_BRANCH" = "dev" ]; then
+        docker tag "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA" "$ECR_REGISTRY/cap-backend:latest"
+        docker push "$ECR_REGISTRY/cap-backend:latest"
+        echo "Pushed :latest from dev"
+      else
+        echo "Branch $CI_COMMIT_BRANCH — skipping :latest, pushed SHA tag only: $CI_COMMIT_SHORT_SHA"
+      fi
+  rules:
+    - changes:
+        - backend/**/*
+        - .gitlab-ci.yml
+    - when: manual
+      allow_failure: true
+
+build-frontend:
+  extends: .shell_ecr
+  stage: build-frontend
+  script:
+    - cd frontend
+    - docker build
+        --build-arg VITE_API_BASE_URL="$VITE_API_BASE_URL"
+        --build-arg VITE_GOOGLE_CLIENT_ID="$VITE_GOOGLE_CLIENT_ID"
+        -t "$ECR_REGISTRY/cap-frontend:latest"
+        -t "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$ECR_REGISTRY/cap-frontend:latest"
+    - docker push "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA"
+    - |
+      if [ "$FRONTEND_S3_BUCKET" = "placeholder-set-in-phase-7" ]; then
+        echo "FRONTEND_S3_BUCKET not configured — skipping S3 sync.";
+        exit 0;
+      fi
+    - FE_CONTAINER=$(docker create "$ECR_REGISTRY/cap-frontend:latest")
+    - rm -rf ./dist && mkdir -p ./dist
+    - docker cp "$FE_CONTAINER:/usr/share/nginx/html/." ./dist
+    - docker rm "$FE_CONTAINER"
+    - ls -la ./dist
+    - aws s3 sync ./dist "s3://$FRONTEND_S3_BUCKET/" --delete
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+    - when: manual
+      allow_failure: true
