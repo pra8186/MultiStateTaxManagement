@@ -1,5 +1,7 @@
+# StatefulSet so each scaled pod gets its own PVC (ReadWriteOnce). The ClusterIP Service
+# "postgres" targets only postgres-0 so the backend keeps one database endpoint (no app change).
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: postgres
   namespace: capstone
@@ -7,7 +9,8 @@ metadata:
     app.kubernetes.io/name: postgres
     app.kubernetes.io/component: database
 spec:
-  replicas: 1
+  serviceName: postgres-headless
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: postgres
@@ -74,11 +77,37 @@ spec:
               cpu: 100m
               memory: 256Mi
             limits:
+              cpu: 500m
               memory: 512Mi
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: postgres-data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: postgres
+          app.kubernetes.io/component: database
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-headless
+  namespace: capstone
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
 ---
 apiVersion: v1
 kind: Service
@@ -91,6 +120,7 @@ spec:
   type: ClusterIP
   selector:
     app.kubernetes.io/name: postgres
+    statefulset.kubernetes.io/pod-name: postgres-0
   ports:
     - name: postgres
       port: 5432

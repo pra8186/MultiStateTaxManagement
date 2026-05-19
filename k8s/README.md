@@ -45,6 +45,36 @@ The backend pod loads **`DB_URL` from ConfigMap key `K8S_DB_URL`** (in-cluster P
 | **backend** | HTTP `/actuator/health/readiness` (startup + readiness), `/actuator/health/liveness` (liveness) on port 8080 |
 | **frontend** | HTTP `GET /` startup, readiness, and liveness on port 5173 |
 
+### Autoscaling (HPA)
+
+**backend**, **frontend**, and **postgres** use a **HorizontalPodAutoscaler** (`k8s/hpa.yaml`):
+
+| Setting | Value |
+|---------|--------|
+| Min replicas | 2 |
+| Max replicas | 4 |
+| Scale metric | CPU average utilization **65%** (of each pod’s CPU *request*) |
+
+| Workload | Controller | Notes |
+|----------|------------|--------|
+| backend | Deployment | Stateless |
+| frontend | Deployment | Stateless |
+| postgres | StatefulSet | One PVC per pod (`volumeClaimTemplates`). Service **`postgres`** still routes only to **`postgres-0`** so the backend JDBC URL (`postgres:5432`) is unchanged. Extra pods scale for capacity demos; they are not read replicas. |
+
+**Prerequisite:** [metrics-server](https://github.com/kubernetes-sigs/metrics-server) must be running:
+
+```bash
+kubectl get apiservice v1beta1.metrics.k8s.io
+kubectl get hpa -n capstone
+kubectl top pods -n capstone
+```
+
+**minikube:** `minikube addons enable metrics-server`
+
+**kind:** install metrics-server per the project docs for your cluster version.
+
+After `kubectl apply -k k8s/`, the HPA keeps at least 2 pods per workload and adds pods (up to 4) when average CPU across pods exceeds 65% of the configured request.
+
 ## 2. Hosts file
 
 ```bash
@@ -65,10 +95,11 @@ eval "$(minikube docker-env)"
 docker build -t capstone-backend:latest -f backend/Dockerfile backend
 
 docker build -t capstone-frontend:latest -f frontend/Dockerfile \
-  --build-arg VITE_API_BASE_URL=http://capstone.local \
   --build-arg VITE_GOOGLE_CLIENT_ID="$(grep '^VITE_GOOGLE_CLIENT_ID=' k8s/secrets.env | cut -d= -f2-)" \
   frontend
 ```
+
+The frontend bundle uses **same-origin** `/api` (empty `VITE_API_BASE_URL`). Ingress routes `/api` to the backend; the frontend nginx image proxies `/api` when you port-forward only the UI service.
 
 ## 4. Apply everything
 
@@ -95,7 +126,7 @@ All commands use namespace **`capstone`**.
 ### Rollout restart (recreate pods with same Deployment)
 
 ```bash
-kubectl rollout restart deployment/postgres -n capstone
+kubectl rollout restart statefulset/postgres -n capstone
 kubectl rollout restart deployment/backend -n capstone
 kubectl rollout restart deployment/frontend -n capstone
 ```
@@ -115,13 +146,14 @@ kubectl rollout status deployment/backend -n capstone
 ### Stop workloads (scale to zero — keeps Deployments/Services; no pods)
 
 ```bash
-kubectl scale deployment/postgres deployment/backend deployment/frontend --replicas=0 -n capstone
+kubectl scale statefulset/postgres deployment/backend deployment/frontend --replicas=0 -n capstone
 ```
 
 ### Start workloads again (scale back up)
 
 ```bash
-kubectl scale deployment/postgres deployment/backend deployment/frontend --replicas=1 -n capstone
+kubectl scale statefulset/postgres --replicas=2 -n capstone
+kubectl scale deployment/backend deployment/frontend --replicas=2 -n capstone
 ```
 
 ### Stop everything in the namespace (delete all resources from this stack)
@@ -145,8 +177,8 @@ kubectl delete pods --all -n capstone
 | File | Purpose |
 |------|---------|
 | `namespace.yaml` | Namespace `capstone` |
-| `postgres-pvc.yaml` | PVC for Postgres data |
-| `postgres.yaml` | Postgres Deployment + Service (port from `cluster-config.env` via replacements) |
+| `postgres.yaml` | Postgres StatefulSet + headless Service + primary Service (`postgres-0` only; port from `cluster-config.env`) |
+| `hpa.yaml` | HPA for backend, frontend, and postgres (min 2, max 4, CPU 65%) |
 | `backend.yaml` | API Deployment + Service; `DB_URL` from ConfigMap `K8S_DB_URL` |
 | `frontend.yaml` | SPA Deployment + Service |
 | `ingress.yaml` | Ingress host and backend/frontend service ports from `cluster-config.env` |

@@ -18,10 +18,10 @@ secretGenerator:
 
 resources:
   - namespace.yaml
-  - postgres-pvc.yaml
   - postgres.yaml
   - backend.yaml
   - frontend.yaml
+  - hpa.yaml
   - ingress.yaml
 
 replacements:
@@ -86,7 +86,7 @@ replacements:
         fieldPaths:
           - spec.ports.0.port
       - select:
-          kind: Deployment
+          kind: StatefulSet
           name: postgres
         fieldPaths:
           - spec.template.spec.containers.[name=postgres].ports.[name=postgres].containerPort

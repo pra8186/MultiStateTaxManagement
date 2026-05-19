@@ -10,7 +10,8 @@ WORKDIR /app
 
 # Vite bakes these into the bundle at build time. Provide harmless defaults so
 # `docker build` works without --build-arg; CI/compose should override them.
-ARG VITE_API_BASE_URL=http://localhost:8080
+# Empty = same-origin /api (nginx proxies to backend). Override only for cross-origin builds.
+ARG VITE_API_BASE_URL=
 ARG VITE_GOOGLE_CLIENT_ID=placeholder.apps.googleusercontent.com
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
     VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
