@@ -23,12 +23,14 @@ variables:
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
   CLOUDFRONT_DISTRIBUTION_ID: "E32EYJPFWEXEXH"
 
-# Runner #122 (capstone-gitlab-runner, u-itkBJ9) — provisioned for this
-# project. Switch tag here if it ever goes offline; #62 (ec2-docker-runner-2,
-# tags: docker, gradle, java) is a good fallback with all needed tools.
+# Runner #62 (ec2-docker-runner-2) — tags 'docker', 'gradle', 'java' suggest
+# all 3 tools are pre-installed on the host. Listing all 3 tags here means
+# GitLab will route to runners that match ALL of them — i.e., #62 specifically.
 .shell_runner:
   tags:
-    - capstone-gitlab-runner
+    - docker
+    - gradle
+    - java
 
 # Extension for jobs that need ECR login (build + frontend deploy).
 .shell_ecr:
