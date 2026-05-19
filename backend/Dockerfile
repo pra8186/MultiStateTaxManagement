@@ -40,6 +40,10 @@ WORKDIR /app
 # when the version bumps.
 COPY --from=build --chown=appuser:appgroup /workspace/build/libs/*.jar /app/app.jar
 
+# AWS OpenTelemetry Java agent — auto-instruments HTTP, JDBC, and Spring
+# without code changes. Sends trace spans to the ADOT sidecar over gRPC.
+ADD --chmod=644 https://github.com/aws-observability/aws-otel-java-instrumentation/releases/latest/download/aws-opentelemetry-agent.jar /app/otel-agent.jar
+
 # Config — everything Spring Boot reads via ${VAR} substitution. Defaults are
 # only set for things that are safe to default; secrets have no defaults.
 ENV SERVER_PORT=8080 \
@@ -47,7 +51,12 @@ ENV SERVER_PORT=8080 \
     SPRING_PROFILES_ACTIVE=docker \
     APP_COOKIE_SECURE=false \
     APP_CORS_ALLOWED_ORIGINS=http://localhost:5173 \
-    JAVA_OPTS=""
+    JAVA_OPTS="-javaagent:/app/otel-agent.jar" \
+    OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4317" \
+    OTEL_RESOURCE_ATTRIBUTES="service.name=cap-backend" \
+    OTEL_TRACES_EXPORTER="otlp" \
+    OTEL_METRICS_EXPORTER="none" \
+    OTEL_LOGS_EXPORTER="none"
 
 USER appuser
 
