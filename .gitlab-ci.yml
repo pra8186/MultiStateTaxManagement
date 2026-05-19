@@ -44,9 +44,24 @@ variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
   before_script:
-    - apk add --no-cache aws-cli
-    - aws --version
+    # Avoid the Alpine `aws-cli` apk package — its pyexpat is broken on this
+    # host. Install a tiny wrapper script that runs aws via the official
+    # amazon/aws-cli Docker image. AWS_HOST_NETWORK uses dind's network so
+    # `aws s3 cp` etc. reach AWS endpoints normally.
+    - |
+      cat > /usr/local/bin/aws <<'EOF'
+      #!/bin/sh
+      exec docker run --rm -i \
+        -e AWS_ACCESS_KEY_ID \
+        -e AWS_SECRET_ACCESS_KEY \
+        -e AWS_DEFAULT_REGION \
+        -e AWS_REGION \
+        -v "$PWD:$PWD" -w "$PWD" \
+        amazon/aws-cli:latest "$@"
+      EOF
+    - chmod +x /usr/local/bin/aws
     - docker version
+    - aws --version
     - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
 # =============================================================================
