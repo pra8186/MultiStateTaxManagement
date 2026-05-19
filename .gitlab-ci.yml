@@ -3,34 +3,21 @@ stages:
   - build-frontend
 
 variables:
-  # Force clone each run so a prior failed job's .git/shallow.lock can't
-  # block us. We use two stages (not parallel) so the shared workspace
-  # is fine — only one job uses it at a time.
   GIT_STRATEGY: clone
 
   AWS_ACCOUNT_ID: "143985719057"
   AWS_REGION: "us-east-1"
   ECR_REGISTRY: "143985719057.dkr.ecr.us-east-1.amazonaws.com"
 
-  # Frontend build-time envs (Vite bakes these into the bundle).
   VITE_API_BASE_URL: "https://dqbfpgioyfqvp.cloudfront.net"
   VITE_GOOGLE_CLIENT_ID: "250471463606-266m9r96drb704a1t7l7vt2q3a9vlt7e.apps.googleusercontent.com"
 
-  # S3 bucket for the frontend static files (served via CloudFront).
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
 
-  # Docker-in-Docker config. TLS disabled (empty DOCKER_TLS_CERTDIR) because
-  # the runner doesn't share volumes between job and service containers, so
-  # the auto-generated client certs aren't reachable. dind falls back to
-  # plain TCP on port 2375, which is fine inside the runner's network.
   DOCKER_HOST: "tcp://docker:2375"
   DOCKER_TLS_CERTDIR: ""
   DOCKER_DRIVER: overlay2
 
-# Docker-executor template — runs inside a docker:latest container with a
-# docker-in-docker service for building images, and awscli installed at
-# job start for ECR login + S3 sync. Requires AWS_ACCESS_KEY_ID and
-# AWS_SECRET_ACCESS_KEY set in Settings → CI/CD → Variables.
 .docker_ecr:
   image: docker:latest
   services:
@@ -51,8 +38,6 @@ build-backend:
     - docker build
         -t "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA" .
     - docker push "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA"
-    # Only push :latest from dev so feature branches never overwrite the
-    # production image. Each branch gets its own SHA-tagged image in ECR.
     - |
       if [ "$CI_COMMIT_BRANCH" = "dev" ]; then
         docker tag "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA" "$ECR_REGISTRY/cap-backend:latest"
