@@ -16,7 +16,7 @@ variables:
 
 .shell_ecr:
   tags:
-    - dockerrunner
+    - docker-ci
   image: registry.gitlab.com/gitlab-org/cloud-deploy/aws-base:latest
   services:
     - docker:26-dind
