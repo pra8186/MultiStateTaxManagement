@@ -23,11 +23,11 @@ variables:
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
   CLOUDFRONT_DISTRIBUTION_ID: "E32EYJPFWEXEXH"
 
-# Shell-executor runner (#63 aws-ec2-runneranything) — runs scripts directly
-# on the runner host's bash. Host has docker + aws + git pre-installed.
+# Runner #103 (docker-ci, jvGosegb). Other runners (aws-ec2-runneranything,
+# dockerrunner) come and go — switch tag here if #103 is offline.
 .shell_runner:
   tags:
-    - aws-ec2-runneranything
+    - docker-ci
 
 # Extension for jobs that need ECR login (build + frontend deploy).
 .shell_ecr:
