@@ -23,14 +23,12 @@ variables:
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
   CLOUDFRONT_DISTRIBUTION_ID: "E32EYJPFWEXEXH"
 
-# Runner #62 (ec2-docker-runner-2) — tags 'docker', 'gradle', 'java' suggest
-# all 3 tools are pre-installed on the host. Listing all 3 tags here means
-# GitLab will route to runners that match ALL of them — i.e., #62 specifically.
+# Use just the 'docker' tag — matches runner #62 (ec2-docker-runner-2) and
+# potentially others that have Docker available on the host. We don't run
+# Gradle/Java directly in CI; those happen inside the Dockerfile's build stage.
 .shell_runner:
   tags:
     - docker
-    - gradle
-    - java
 
 # Extension for jobs that need ECR login (build + frontend deploy).
 .shell_ecr:
