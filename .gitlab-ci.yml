@@ -16,10 +16,16 @@ variables:
 
 .shell_ecr:
   tags:
-    - aws-ec2-runneranything
+    - dockerrunner
+  image: docker:24-dind
+  services:
+    - docker:24-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
   before_script:
-    - docker version || { echo "docker not on host"; exit 1; }
-    - aws --version || { echo "aws CLI not on host"; exit 1; }
+    - apk add --no-cache aws-cli
+    - docker version || { echo "docker not available"; exit 1; }
+    - aws --version || { echo "aws CLI not available"; exit 1; }
     - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
 build-backend:
