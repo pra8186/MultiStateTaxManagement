@@ -1,6 +1,7 @@
 stages:
   - build-backend
   - build-frontend
+  - deploy
 
 variables:
   # Force clone each run so a prior failed job's .git/shallow.lock can't
@@ -13,24 +14,32 @@ variables:
   ECR_REGISTRY: "143985719057.dkr.ecr.us-east-1.amazonaws.com"
 
   # Frontend build-time envs (Vite bakes these into the bundle).
-  # Update VITE_API_BASE_URL to the CloudFront URL in Phase 8.
   VITE_API_BASE_URL: "https://dqbfpgioyfqvp.cloudfront.net"
   VITE_GOOGLE_CLIENT_ID: "250471463606-266m9r96drb704a1t7l7vt2q3a9vlt7e.apps.googleusercontent.com"
 
-  # S3 bucket for the frontend static files (served via CloudFront).
+  # CD targets — used by the deploy jobs.
+  ECS_CLUSTER: "cap-cluster"
+  ECS_SERVICE: "cap-backend-service"
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
+  CLOUDFRONT_DISTRIBUTION_ID: "E32EYJPFWEXEXH"
 
-# Shell-executor runner (#63 aws-ec2-runneranything) — runs scripts directly on
-# the runner host's bash. Host has docker + aws + git pre-installed (it's an
-# EC2 in the same VPC family, so no public.ecr.aws TLS problems).
-.shell_ecr:
+# Shell-executor runner (#63 aws-ec2-runneranything) — runs scripts directly
+# on the runner host's bash. Host has docker + aws + git pre-installed.
+.shell_runner:
   tags:
     - aws-ec2-runneranything
+
+# Extension for jobs that need ECR login (build + frontend deploy).
+.shell_ecr:
+  extends: .shell_runner
   before_script:
-    # Diagnostic — confirm what's on the host before we try to use it.
     - docker version || { echo "docker not on host"; exit 1; }
     - aws --version || { echo "aws CLI not on host"; exit 1; }
     - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+# =============================================================================
+# BUILD STAGES — push images to ECR
+# =============================================================================
 
 build-backend:
   extends: .shell_ecr
@@ -61,21 +70,82 @@ build-frontend:
         -t "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA" .
     - docker push "$ECR_REGISTRY/cap-frontend:latest"
     - docker push "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA"
-    # Extract dist/ from the image and sync to S3 (skipped until Phase 7 sets the bucket).
-    - |
-      if [ "$FRONTEND_S3_BUCKET" = "placeholder-set-in-phase-7" ]; then
-        echo "FRONTEND_S3_BUCKET not configured — skipping S3 sync.";
-        exit 0;
-      fi
-    - FE_CONTAINER=$(docker create "$ECR_REGISTRY/cap-frontend:latest")
-    - rm -rf ./dist && mkdir -p ./dist
-    - docker cp "$FE_CONTAINER:/usr/share/nginx/html/." ./dist
-    - docker rm "$FE_CONTAINER"
-    - ls -la ./dist
-    - aws s3 sync ./dist "s3://$FRONTEND_S3_BUCKET/" --delete
   rules:
     - changes:
         - frontend/**/*
         - .gitlab-ci.yml
     - when: manual
       allow_failure: true
+
+# =============================================================================
+# DEPLOY STAGE — manual approval required; deploys the :latest image in ECR
+# =============================================================================
+
+# Backend: force ECS to pull cap-backend:latest by starting a new deployment.
+# `services-stable` waits until 1 healthy task is running and the old one is drained.
+deploy-backend:
+  extends: .shell_runner
+  stage: deploy
+  when: manual
+  allow_failure: false
+  script:
+    - aws --version
+    - echo "Forcing ECS new deployment on $ECS_CLUSTER/$ECS_SERVICE..."
+    - aws ecs update-service
+        --cluster "$ECS_CLUSTER"
+        --service "$ECS_SERVICE"
+        --force-new-deployment
+        --region "$AWS_REGION"
+        --query 'service.deployments[0].{Status:status,Desired:desiredCount,Running:runningCount,RolloutState:rolloutState}'
+        --output table
+    - echo "Waiting for service to reach steady state (up to 10 min)..."
+    - aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" --region "$AWS_REGION"
+    - echo "Backend deployment complete."
+    - aws ecs describe-services
+        --cluster "$ECS_CLUSTER"
+        --services "$ECS_SERVICE"
+        --region "$AWS_REGION"
+        --query 'services[0].{Status:status,Desired:desiredCount,Running:runningCount,LastEvent:events[0].message}'
+        --output table
+  environment:
+    name: production/backend
+    url: http://cap-alb-1427006286.us-east-1.elb.amazonaws.com
+  rules:
+    - when: manual
+
+# Frontend: pull the cap-frontend:latest image, extract dist/, sync to S3,
+# then invalidate CloudFront so users see the new bundle immediately.
+deploy-frontend:
+  extends: .shell_ecr
+  stage: deploy
+  when: manual
+  allow_failure: false
+  script:
+    - echo "Pulling cap-frontend:latest from ECR..."
+    - docker pull "$ECR_REGISTRY/cap-frontend:latest"
+    - echo "Extracting dist/ from image..."
+    - FE_CONTAINER=$(docker create "$ECR_REGISTRY/cap-frontend:latest")
+    - rm -rf ./dist && mkdir -p ./dist
+    - docker cp "$FE_CONTAINER:/usr/share/nginx/html/." ./dist
+    - docker rm "$FE_CONTAINER"
+    - ls -la ./dist
+    - echo "Syncing dist/ to s3://$FRONTEND_S3_BUCKET/..."
+    - aws s3 sync ./dist "s3://$FRONTEND_S3_BUCKET/" --delete --region "$AWS_REGION"
+    - echo "Creating CloudFront invalidation on $CLOUDFRONT_DISTRIBUTION_ID..."
+    - INVALIDATION_ID=$(aws cloudfront create-invalidation
+        --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID"
+        --paths "/*"
+        --region "$AWS_REGION"
+        --query 'Invalidation.Id' --output text)
+    - echo "Invalidation ID = $INVALIDATION_ID"
+    - echo "Waiting for invalidation to complete (up to 10 min)..."
+    - aws cloudfront wait invalidation-completed
+        --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID"
+        --id "$INVALIDATION_ID"
+        --region "$AWS_REGION"
+    - echo "Frontend deployment complete."
+  environment:
+    name: production/frontend
+    url: https://dqbfpgioyfqvp.cloudfront.net
+  rules:
+    - when: manual
