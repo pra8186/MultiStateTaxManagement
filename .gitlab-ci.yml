@@ -14,24 +14,37 @@ variables:
 
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
 
-  DOCKER_HOST: "tcp://docker:2375"
-  DOCKER_TLS_CERTDIR: ""
-  DOCKER_DRIVER: overlay2
-
-.docker_ecr:
-  image: docker:latest
-  services:
-    - docker:dind
+.docker_runner:
   tags:
-    - docker-ci
+    - docker
+
+.docker_build:
+  extends: .docker_runner
+  image: docker:24-cli
+  services:
+    - docker:24-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
   before_script:
-    - apk add --no-cache aws-cli
+    - |
+      cat > /usr/local/bin/aws <<'EOF'
+      #!/bin/sh
+      exec docker run --rm -i \
+        -e AWS_ACCESS_KEY_ID \
+        -e AWS_SECRET_ACCESS_KEY \
+        -e AWS_DEFAULT_REGION \
+        -e AWS_REGION \
+        -v "$PWD:$PWD" -w "$PWD" \
+        amazon/aws-cli:latest "$@"
+      EOF
+    - chmod +x /usr/local/bin/aws
     - docker version
     - aws --version
     - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
 build-backend:
-  extends: .docker_ecr
+  extends: .docker_build
   stage: build-backend
   script:
     - cd backend
@@ -54,7 +67,7 @@ build-backend:
       allow_failure: true
 
 build-frontend:
-  extends: .docker_ecr
+  extends: .docker_build
   stage: build-frontend
   script:
     - cd frontend
