@@ -23,12 +23,12 @@ variables:
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
   CLOUDFRONT_DISTRIBUTION_ID: "E32EYJPFWEXEXH"
 
-# Runner #62 (ec2-docker-runner-2) is a Docker executor — every job runs
-# inside a container we specify via `image:`. Default would be gradle:8-jdk21
-# which has Java but no docker/aws CLI, so each job below sets its own image.
+# Runner #103 (docker-ci) is a Docker executor — every job runs inside the
+# container we specify via `image:`. Switch tag here if #103 is offline;
+# `docker` (broader match) and `docker-ci` (specific to #103) are options.
 .docker_runner:
   tags:
-    - docker
+    - docker-ci
 
 # -----------------------------------------------------------------------------
 # Build jobs use docker:24-cli + docker:24-dind service so the CLI inside the
