@@ -1,0 +1,92 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: capstone
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: capstone-cluster
+    envs:
+      - cluster-config.env
+
+secretGenerator:
+  - name: capstone-env
+    envs:
+      - secrets.env
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - backend.yaml
+  - frontend.yaml
+  - hpa.yaml
+  - ingress.yaml
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: capstone-cluster
+      fieldPath: data.INGRESS_HOST
+    targets:
+      - select:
+          kind: Ingress
+          name: capstone
+        fieldPaths:
+          - spec.rules.0.host
+  - source:
+      kind: ConfigMap
+      name: capstone-cluster
+      fieldPath: data.BACKEND_SERVICE_PORT
+    targets:
+      - select:
+          kind: Ingress
+          name: capstone
+        fieldPaths:
+          - spec.rules.0.http.paths.0.backend.service.port.number
+      - select:
+          kind: Service
+          name: backend
+        fieldPaths:
+          - spec.ports.0.port
+      - select:
+          kind: Deployment
+          name: backend
+        fieldPaths:
+          - spec.template.spec.containers.[name=backend].ports.[name=http].containerPort
+  - source:
+      kind: ConfigMap
+      name: capstone-cluster
+      fieldPath: data.FRONTEND_SERVICE_PORT
+    targets:
+      - select:
+          kind: Ingress
+          name: capstone
+        fieldPaths:
+          - spec.rules.0.http.paths.1.backend.service.port.number
+      - select:
+          kind: Service
+          name: frontend
+        fieldPaths:
+          - spec.ports.0.port
+      - select:
+          kind: Deployment
+          name: frontend
+        fieldPaths:
+          - spec.template.spec.containers.[name=frontend].ports.[name=http].containerPort
+  - source:
+      kind: ConfigMap
+      name: capstone-cluster
+      fieldPath: data.POSTGRES_SERVICE_PORT
+    targets:
+      - select:
+          kind: Service
+          name: postgres
+        fieldPaths:
+          - spec.ports.0.port
+      - select:
+          kind: StatefulSet
+          name: postgres
+        fieldPaths:
+          - spec.template.spec.containers.[name=postgres].ports.[name=postgres].containerPort

@@ -15,6 +15,8 @@ Thumbs.db
 # ─── Environment ─────────────────────────────────────
 .env
 .env.local
+# Kustomize loads this file at apply time — do not commit real secrets.
+k8s/secrets.env
 .env.*.local
 application.properties
 app_prop.txt

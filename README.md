@@ -47,7 +47,7 @@ Coverage gate: **≥80%** (JaCoCo). See `backend/CLAUDE.md` for layered architec
 
 ## Frontend (`frontend/`)
 
-Vite + React 18 + TypeScript (strict), Tailwind, TanStack Query. Connects to the backend at `VITE_API_BASE_URL`.
+Vite + React 18 + TypeScript (strict), Tailwind, TanStack Query. API calls use **same-origin** `/api/...` by default (`VITE_API_BASE_URL` empty in `.env`).
 
 ```bash
 cd frontend
@@ -59,6 +59,50 @@ npm run build             # production build (tsc + vite build)
 ```
 
 Auth uses httpOnly cookies (`withCredentials: true`). See `frontend/CLAUDE.md` for component, hook, API-client, and Tailwind rules.
+
+---
+
+## Run locally (UI + API)
+
+Prerequisites: PostgreSQL running locally; repo-root `.env` filled in (`cp .env.example .env`).
+
+1. **Backend** (terminal 1):
+   ```bash
+   cd backend && ./gradlew bootRun
+   ```
+   API on `http://localhost:8080` (or `$APP_PORT`).
+
+2. **Frontend** (terminal 2):
+   ```bash
+   cd frontend && npm run dev
+   ```
+   Open `http://localhost:5173`. Vite proxies `/api` → `http://127.0.0.1:$APP_PORT`.
+
+Keep `VITE_API_BASE_URL` **empty** in `.env`. `APP_CORS_ALLOWED_ORIGINS` should include `http://localhost:5173` (only needed if you set a cross-origin `VITE_API_BASE_URL`).
+
+---
+
+## Run on Kubernetes
+
+See [`k8s/README.md`](k8s/README.md). Summary:
+
+```bash
+cp .env k8s/secrets.env   # or maintain k8s/secrets.env separately
+docker build -t capstone-backend:latest -f backend/Dockerfile backend
+docker build -t capstone-frontend:latest -f frontend/Dockerfile \
+  --build-arg VITE_GOOGLE_CLIENT_ID="$(grep '^VITE_GOOGLE_CLIENT_ID=' k8s/secrets.env | cut -d= -f2-)" \
+  frontend
+kubectl apply -k k8s/
+```
+
+**Ingress (one origin):** add `capstone.local` to `/etc/hosts`, open `http://capstone.local`.
+
+**Port-forward (two terminals):**
+```bash
+kubectl port-forward -n capstone svc/backend 8080:8080
+kubectl port-forward -n capstone svc/frontend 5173:5173
+```
+Open `http://localhost:5173` — nginx in the frontend pod proxies `/api` to the backend Service.
 
 ---
 

@@ -1,0 +1,100 @@
+# Base compose file for local development.
+# Services: postgres, backend (Spring Boot), frontend (Vite -> Nginx).
+# Auto-merged with docker-compose.override.yml on `docker compose up`.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tax-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: capstoneproject
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - tax-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d capstoneproject"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tax-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override DB_URL so the backend reaches postgres via the compose
+      # service name, not host.docker.internal (which is the host's bridge).
+      DB_URL: jdbc:postgresql://postgres:5432/capstoneproject?currentSchema=capstone
+      # Pin the listening port to 8080 (Dockerfile default), independent of
+      # APP_PORT in .env (which is 7070 for non-docker local runs).
+      APP_PORT: 8080
+      SERVER_PORT: 8080
+    ports:
+      - "8080:8080"
+    networks:
+      - tax-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-placeholder.apps.googleusercontent.com}
+    container_name: tax-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    networks:
+      - tax-network
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "--tries=1", "http://localhost:5173/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  tax-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

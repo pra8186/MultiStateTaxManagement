@@ -36,14 +36,23 @@ export function getApiErrorMessage(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Same base URL passed to axios — use for diagnostics or links. */
+/**
+ * API base URL for axios. Empty = same-origin `/api/...`, which works with:
+ * - Vite dev/preview proxy → localhost:APP_PORT (see vite.config.ts)
+ * - nginx `/api` proxy in the frontend container (nginx.conf)
+ * - Ingress path `/api` on INGRESS_HOST
+ *
+ * Set VITE_API_BASE_URL only for a cross-origin API (e.g. http://localhost:8080).
+ */
 function resolveApiBaseUrl(): string {
   const raw = import.meta.env.VITE_API_BASE_URL;
-  if (typeof raw === 'string' && raw.trim() !== '') {
-    return raw.trim();
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed !== '') {
+      return trimmed.replace(/\/$/, '');
+    }
   }
-  // Matches backend default `server.port=${APP_PORT:7070}` when repo-root .env is missing.
-  return 'http://localhost:7070';
+  return '';
 }
 
 export const apiBaseUrl = resolveApiBaseUrl();
