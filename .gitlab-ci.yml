@@ -23,19 +23,30 @@ variables:
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
   CLOUDFRONT_DISTRIBUTION_ID: "E32EYJPFWEXEXH"
 
-# Use just the 'docker' tag — matches runner #62 (ec2-docker-runner-2) and
-# potentially others that have Docker available on the host. We don't run
-# Gradle/Java directly in CI; those happen inside the Dockerfile's build stage.
-.shell_runner:
+# Runner #62 (ec2-docker-runner-2) is a Docker executor — every job runs
+# inside a container we specify via `image:`. Default would be gradle:8-jdk21
+# which has Java but no docker/aws CLI, so each job below sets its own image.
+.docker_runner:
   tags:
     - docker
 
-# Extension for jobs that need ECR login (build + frontend deploy).
-.shell_ecr:
-  extends: .shell_runner
+# -----------------------------------------------------------------------------
+# Build jobs use docker:24-cli + docker:24-dind service so the CLI inside the
+# job can talk to a real Docker daemon (the dind sidecar). aws CLI is added
+# on top via apk. ECR login is the last before_script step.
+# -----------------------------------------------------------------------------
+.docker_build:
+  extends: .docker_runner
+  image: docker:24-cli
+  services:
+    - docker:24-dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
   before_script:
-    - docker version || { echo "docker not on host"; exit 1; }
-    - aws --version || { echo "aws CLI not on host"; exit 1; }
+    - apk add --no-cache aws-cli
+    - aws --version
+    - docker version
     - aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
 # =============================================================================
@@ -43,7 +54,7 @@ variables:
 # =============================================================================
 
 build-backend:
-  extends: .shell_ecr
+  extends: .docker_build
   stage: build-backend
   script:
     - cd backend
@@ -60,7 +71,7 @@ build-backend:
       allow_failure: true
 
 build-frontend:
-  extends: .shell_ecr
+  extends: .docker_build
   stage: build-frontend
   script:
     - cd frontend
@@ -79,14 +90,18 @@ build-frontend:
       allow_failure: true
 
 # =============================================================================
-# DEPLOY STAGE — manual approval required; deploys the :latest image in ECR
+# DEPLOY STAGE — manual approval; deploys the :latest image already in ECR
 # =============================================================================
 
-# Backend: force ECS to pull cap-backend:latest by starting a new deployment.
-# `services-stable` waits until 1 healthy task is running and the old one is drained.
+# Backend: just needs aws CLI. Use the official aws-cli image directly.
+# entrypoint:[""] disables the image's default ENTRYPOINT so GitLab can run
+# arbitrary scripts (the image normally execs aws-cli as its entrypoint).
 deploy-backend:
-  extends: .shell_runner
+  extends: .docker_runner
   stage: deploy
+  image:
+    name: amazon/aws-cli:latest
+    entrypoint: [""]
   when: manual
   allow_failure: false
   script:
@@ -114,10 +129,10 @@ deploy-backend:
   rules:
     - when: manual
 
-# Frontend: pull the cap-frontend:latest image, extract dist/, sync to S3,
-# then invalidate CloudFront so users see the new bundle immediately.
+# Frontend: needs Docker (to pull image, extract dist/) AND aws CLI.
+# Reuse the same docker:24-cli + dind setup as build jobs, then install awscli.
 deploy-frontend:
-  extends: .shell_ecr
+  extends: .docker_build
   stage: deploy
   when: manual
   allow_failure: false
