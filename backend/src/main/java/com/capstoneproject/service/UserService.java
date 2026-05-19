@@ -29,6 +29,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
     private final SsnEncryptionUtil ssnEncryptionUtil;
+    private final EmailVerificationService emailVerificationService;
 
     // Tracks new user registrations. Failure reason split by tag so Grafana can show
     // duplicate email vs duplicate SSN vs validation errors separately.
@@ -38,10 +39,12 @@ public class UserService {
     public UserService(UserRepository userRepository,
                        BCryptPasswordEncoder passwordEncoder,
                        SsnEncryptionUtil ssnEncryptionUtil,
+                       EmailVerificationService emailVerificationService,
                        MeterRegistry meterRegistry) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.ssnEncryptionUtil = ssnEncryptionUtil;
+        this.emailVerificationService = emailVerificationService;
 
         this.registerSuccessCounter = Counter.builder("statetrack.auth.register")
                 .tag("result", "success")
@@ -103,8 +106,20 @@ public class UserService {
 
         User user = new User(normalizedEmail, passwordHash, firstName, lastName, ssnEncrypted);
         // role defaults to USER via the entity's field initializer.
+        // emailVerified defaults to false — flipped to true when the user clicks the link.
         user = userRepository.save(user);
         LOGGER.log(Level.INFO, "User registered with ID: {0}", user.getUserId());
+
+        // Email send is best-effort. If SMTP is down or rejects, the user is still
+        // registered and can request a fresh link via /resend-verification. Swallowing
+        // here also keeps a transient mail failure from rolling back the user insert.
+        try {
+            emailVerificationService.sendVerificationEmail(user);
+        } catch (RuntimeException ex) {
+            LOGGER.log(Level.WARNING,
+                    "Verification email send failed for user " + user.getUserId()
+                            + " — registration continues; user can resend.", ex);
+        }
         return user;
     }
 
