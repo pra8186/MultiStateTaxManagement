@@ -42,7 +42,8 @@ COPY --from=build --chown=appuser:appgroup /workspace/build/libs/*.jar /app/app.
 
 # AWS OpenTelemetry Java agent — auto-instruments HTTP, JDBC, and Spring
 # without code changes. Sends trace spans to the ADOT sidecar over gRPC.
-ADD --chmod=644 https://github.com/aws-observability/aws-otel-java-instrumentation/releases/latest/download/aws-opentelemetry-agent.jar /app/otel-agent.jar
+RUN curl -sL -o /app/otel-agent.jar \
+    https://github.com/aws-observability/aws-otel-java-instrumentation/releases/latest/download/aws-opentelemetry-agent.jar
 
 # Config — everything Spring Boot reads via ${VAR} substitution. Defaults are
 # only set for things that are safe to default; secrets have no defaults.
