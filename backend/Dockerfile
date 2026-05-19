@@ -53,7 +53,8 @@ ENV SERVER_PORT=8080 \
     APP_COOKIE_SECURE=false \
     APP_CORS_ALLOWED_ORIGINS=http://localhost:5173 \
     JAVA_OPTS="-javaagent:/app/otel-agent.jar" \
-    OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4317" \
+    OTEL_EXPORTER_OTLP_PROTOCOL="http/protobuf" \
+    OTEL_EXPORTER_OTLP_ENDPOINT="http://localhost:4318" \
     OTEL_RESOURCE_ATTRIBUTES="service.name=cap-backend" \
     OTEL_TRACES_EXPORTER="otlp" \
     OTEL_METRICS_EXPORTER="none" \
