@@ -23,11 +23,12 @@ variables:
   FRONTEND_S3_BUCKET: "cap-frontend-ast-2026"
   CLOUDFRONT_DISTRIBUTION_ID: "E32EYJPFWEXEXH"
 
-# Runner #103 (docker-ci, jvGosegb). Other runners (aws-ec2-runneranything,
-# dockerrunner) come and go — switch tag here if #103 is offline.
+# Runner #122 (capstone-gitlab-runner, u-itkBJ9) — provisioned for this
+# project. Switch tag here if it ever goes offline; #62 (ec2-docker-runner-2,
+# tags: docker, gradle, java) is a good fallback with all needed tools.
 .shell_runner:
   tags:
-    - docker-ci
+    - capstone-gitlab-runner
 
 # Extension for jobs that need ECR login (build + frontend deploy).
 .shell_ecr:
