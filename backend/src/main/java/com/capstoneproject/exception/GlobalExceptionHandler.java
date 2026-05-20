@@ -22,10 +22,17 @@ public class GlobalExceptionHandler {
     private static final Logger logger = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        logger.warn("Invalid parameter: {}", ex.getMessage());
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        String paramName = ex.getName();
+        String requiredType = ex.getRequiredType() != null
+                ? ex.getRequiredType().getSimpleName()
+                : "expected type";
+        String message = "Parameter '%s' has an invalid value; expected %s."
+                .formatted(paramName, requiredType);
+        logger.warn("Type mismatch on parameter '{}': {}", paramName, ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse("Invalid profile ID format"));
+                .body(new ApiErrorResponse(HttpStatus.BAD_REQUEST.value(),
+                        "Invalid Parameter", message));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -126,6 +133,14 @@ public class GlobalExceptionHandler {
         logger.warn("Authentication failed: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(new ErrorResponse(ex.getMessage()));
+    }
+
+    @ExceptionHandler(EmailNotVerifiedException.class)
+    public ResponseEntity<ApiErrorResponse> handleEmailNotVerified(EmailNotVerifiedException ex) {
+        logger.warn("Login blocked — email not verified");
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiErrorResponse(HttpStatus.FORBIDDEN.value(),
+                        "Email Not Verified", ex.getMessage()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

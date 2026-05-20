@@ -7,6 +7,8 @@ import com.capstoneproject.exception.DuplicateSsnException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.util.SsnEncryptionUtil;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,13 +29,32 @@ public class UserService {
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
     private final SsnEncryptionUtil ssnEncryptionUtil;
+    private final EmailVerificationService emailVerificationService;
+
+    // Tracks new user registrations. Failure reason split by tag so Grafana can show
+    // duplicate email vs duplicate SSN vs validation errors separately.
+    private final Counter registerSuccessCounter;
+    private final Counter registerFailureCounter;
 
     public UserService(UserRepository userRepository,
                        BCryptPasswordEncoder passwordEncoder,
-                       SsnEncryptionUtil ssnEncryptionUtil) {
+                       SsnEncryptionUtil ssnEncryptionUtil,
+                       EmailVerificationService emailVerificationService,
+                       MeterRegistry meterRegistry) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.ssnEncryptionUtil = ssnEncryptionUtil;
+        this.emailVerificationService = emailVerificationService;
+
+        this.registerSuccessCounter = Counter.builder("statetrack.auth.register")
+                .tag("result", "success")
+                .description("Successful user registrations")
+                .register(meterRegistry);
+
+        this.registerFailureCounter = Counter.builder("statetrack.auth.register")
+                .tag("result", "failure")
+                .description("Failed user registrations (duplicate email, duplicate SSN, validation)")
+                .register(meterRegistry);
     }
 
     @Transactional
@@ -45,9 +66,16 @@ public class UserService {
 
     @Transactional
     public User register(RegisterRequest request) {
-        return registerInternal(
-                request.email(), request.firstName(), request.lastName(),
-                request.password(), request.ssn());
+        try {
+            User user = registerInternal(
+                    request.email(), request.firstName(), request.lastName(),
+                    request.password(), request.ssn());
+            registerSuccessCounter.increment();
+            return user;
+        } catch (DuplicateEmailException | DuplicateSsnException | ValidationException e) {
+            registerFailureCounter.increment();
+            throw e;
+        }
     }
 
     private User registerInternal(String email, String firstName, String lastName,
@@ -78,8 +106,20 @@ public class UserService {
 
         User user = new User(normalizedEmail, passwordHash, firstName, lastName, ssnEncrypted);
         // role defaults to USER via the entity's field initializer.
+        // emailVerified defaults to false — flipped to true when the user clicks the link.
         user = userRepository.save(user);
         LOGGER.log(Level.INFO, "User registered with ID: {0}", user.getUserId());
+
+        // Email send is best-effort. If SMTP is down or rejects, the user is still
+        // registered and can request a fresh link via /resend-verification. Swallowing
+        // here also keeps a transient mail failure from rolling back the user insert.
+        try {
+            emailVerificationService.sendVerificationEmail(user);
+        } catch (RuntimeException ex) {
+            LOGGER.log(Level.WARNING,
+                    "Verification email send failed for user " + user.getUserId()
+                            + " — registration continues; user can resend.", ex);
+        }
         return user;
     }
 

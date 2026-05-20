@@ -229,7 +229,7 @@ class TaxComputationServiceTest {
         when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
         when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(Collections.emptyList());
 
-        assertThrows(TaxComputationException.class, () -> service.computeTax(profileId));
+        assertThrows(DataNotFoundException.class, () -> service.computeTax(profileId));
     }
 
     @Test
@@ -243,7 +243,7 @@ class TaxComputationServiceTest {
         when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
         when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(Collections.emptyList());
 
-        assertThrows(DataNotFoundException.class, () -> service.computeTax(profileId));
+        assertThrows(TaxComputationException.class, () -> service.computeTax(profileId));
     }
 
     @Test

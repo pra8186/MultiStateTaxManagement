@@ -26,6 +26,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'org.springframework.boot:spring-boot-starter-actuator' // /actuator/health for Docker HEALTHCHECK
+    implementation 'io.micrometer:micrometer-registry-prometheus'           // exposes /actuator/prometheus for ADOT sidecar scraping
     // Flyway migrations
     implementation 'org.flywaydb:flyway-core'
     implementation 'org.flywaydb:flyway-database-postgresql'
@@ -76,7 +77,6 @@ test {
 tasks.named('bootRun') {
     standardInput = System.in
     mainClass='com.capstoneproject.CapstoneProjectApplication'
-    systemProperty 'spring.profiles.active', 'console'
 }
 tasks.register('runDemo', JavaExec) {
     group = 'application'

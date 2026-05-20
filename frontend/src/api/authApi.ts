@@ -68,3 +68,13 @@ export async function getMe(): Promise<AuthUser> {
   const { data } = await apiClient.get<AuthUser>('/api/v1/auth/me');
   return data;
 }
+
+// ---- Email verification ----
+
+export async function verifyEmail(token: string): Promise<void> {
+  await apiClient.get('/api/v1/auth/verify-email', { params: { token } });
+}
+
+export async function resendVerificationEmail(email: string): Promise<void> {
+  await apiClient.post('/api/v1/auth/resend-verification', { email });
+}

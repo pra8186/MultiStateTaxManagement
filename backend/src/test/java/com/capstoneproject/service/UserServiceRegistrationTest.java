@@ -8,6 +8,7 @@ import com.capstoneproject.exception.DuplicateSsnException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.util.SsnEncryptionUtil;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,10 +36,15 @@ class UserServiceRegistrationTest {
     @Mock
     private SsnEncryptionUtil ssnEncryptionUtil;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     @InjectMocks
     private UserService userService;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
     private static final String VALID_EMAIL = "alice@example.com";
     private static final String VALID_PASSWORD = "Password123";
@@ -48,7 +54,8 @@ class UserServiceRegistrationTest {
 
     @BeforeEach
     void setUp() {
-        userService = new UserService(userRepository, passwordEncoder, ssnEncryptionUtil);
+        userService = new UserService(userRepository, passwordEncoder, ssnEncryptionUtil,
+                emailVerificationService, meterRegistry);
     }
 
     @Test

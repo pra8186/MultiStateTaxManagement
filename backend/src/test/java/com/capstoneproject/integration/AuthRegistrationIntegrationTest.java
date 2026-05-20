@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,6 +47,10 @@ class AuthRegistrationIntegrationTest {
 
     @Autowired
     private SsnEncryptionUtil ssnEncryptionUtil;
+
+    // Stub the SMTP boundary so registration doesn't try to dial the test host.
+    @MockBean
+    private JavaMailSender mailSender;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
