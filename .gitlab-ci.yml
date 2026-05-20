@@ -73,7 +73,7 @@ build-backend:
   stage: build-backend
   script:
     - cd backend
-    - docker build
+    - docker build --platform linux/amd64
         -t "$ECR_REGISTRY/cap-backend:latest"
         -t "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA" .
     - docker push "$ECR_REGISTRY/cap-backend:latest"
