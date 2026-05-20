@@ -78,12 +78,8 @@ build-backend:
         -t "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA" .
     - docker push "$ECR_REGISTRY/cap-backend:latest"
     - docker push "$ECR_REGISTRY/cap-backend:$CI_COMMIT_SHORT_SHA"
-  rules:
-    - changes:
-        - backend/**/*
-        - .gitlab-ci.yml
-    - when: manual
-      allow_failure: true
+  when: manual
+  allow_failure: true
 
 build-frontend:
   extends: .docker_build
@@ -97,12 +93,8 @@ build-frontend:
         -t "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA" .
     - docker push "$ECR_REGISTRY/cap-frontend:latest"
     - docker push "$ECR_REGISTRY/cap-frontend:$CI_COMMIT_SHORT_SHA"
-  rules:
-    - changes:
-        - frontend/**/*
-        - .gitlab-ci.yml
-    - when: manual
-      allow_failure: true
+  when: manual
+  allow_failure: true
 
 # =============================================================================
 # DEPLOY STAGE — manual approval; deploys the :latest image already in ECR
