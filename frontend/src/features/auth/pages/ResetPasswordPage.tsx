@@ -80,7 +80,7 @@ export function ResetPasswordPage() {
         </p>
         <Link
           to="/forgot-password"
-          className="mt-6 inline-block text-sm font-medium text-accent-light hover:text-accent"
+          className="link-brand mt-6 inline-block text-sm"
         >
           Request a new link
         </Link>
@@ -98,7 +98,7 @@ export function ResetPasswordPage() {
         </p>
         <Link
           to="/login"
-          className="mt-6 inline-block text-sm font-medium text-accent-light hover:text-accent"
+          className="link-brand mt-6 inline-block text-sm"
         >
           Go now
         </Link>

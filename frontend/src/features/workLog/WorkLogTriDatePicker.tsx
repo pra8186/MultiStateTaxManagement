@@ -23,7 +23,7 @@ const MONTH_NAMES = [
 ] as const;
 
 const selectBaseClass =
-  'min-w-0 flex-1 rounded border border-border bg-bg-card px-2 py-2 text-sm text-text-primary';
+  'min-w-0 flex-1 rounded-md border border-border bg-bg-input px-2 py-2.5 text-sm text-text-primary transition-colors focus:border-navy-light focus:outline-none focus:ring-2 focus:ring-navy/15';
 
 export interface WorkLogTriDatePickerProps {
   ariaLabelPrefix: string;

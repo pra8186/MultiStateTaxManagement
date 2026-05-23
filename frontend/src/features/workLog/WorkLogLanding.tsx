@@ -58,7 +58,7 @@ export function WorkLogLanding() {
           <h1 className="text-xl font-semibold text-text-primary">Cannot open work log</h1>
           <p className="mt-3 text-sm text-text-secondary">{errorMessage}</p>
           <Link
-            className="mt-6 inline-block text-sm font-medium text-accent-light underline underline-offset-2"
+            className="link-brand mt-6 inline-block text-sm underline underline-offset-2"
             to="/login"
             replace
           >

@@ -56,7 +56,7 @@ export function VerifyEmailPage() {
       >
         <Link
           to="/login"
-          className="mt-4 inline-block text-sm font-medium text-accent-light hover:text-accent"
+          className="link-brand mt-4 inline-block text-sm"
         >
           Go to sign in now
         </Link>
@@ -95,7 +95,7 @@ export function VerifyEmailPage() {
     >
       <Link
         to="/signup"
-        className="mt-4 inline-block text-sm font-medium text-accent-light hover:text-accent"
+        className="link-brand mt-4 inline-block text-sm"
       >
         Go to sign up
       </Link>

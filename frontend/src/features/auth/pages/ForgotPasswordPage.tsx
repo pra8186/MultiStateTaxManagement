@@ -2,11 +2,13 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
+import { Mail } from 'lucide-react';
 import * as yup from 'yup';
 
 import { forgotPassword } from '@/api/passwordResetApi';
-
-import { AuthLayout } from '../AuthLayout';
+import { beginGlobalLoading, endGlobalLoading } from '@/lib/globalLoadingStore';
+import { AuthFormBody, AuthFormField } from '../components/AuthFormField';
+import { AuthSplitLayout } from '../components/AuthSplitLayout';
 
 interface ForgotPasswordFormValues {
   email: string;
@@ -35,82 +37,90 @@ export function ForgotPasswordPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
+    beginGlobalLoading();
     try {
       await forgotPassword({ email: values.email });
       setSubmitted(true);
     } catch {
       setServerError('Something went wrong. Please try again in a moment.');
+    } finally {
+      endGlobalLoading();
     }
   });
 
   if (submitted) {
     return (
-      <AuthLayout title="Check your inbox">
-        <p className="text-sm text-text-secondary">
-          Password reset link has been sent to your registered email id. The link expires in 15
-          minutes.
-        </p>
-        <Link
-          to="/login"
-          className="mt-6 inline-block text-sm font-medium text-accent-light hover:text-accent"
-        >
-          Back to sign in
-        </Link>
-      </AuthLayout>
+      <AuthSplitLayout
+        variant="forgot-password"
+        title="Check your inbox"
+        subtitle="Password reset link has been sent to your registered email. The link expires in 15 minutes."
+        footer={
+          <Link to="/login" className="link-brand inline-block text-sm font-semibold">
+            Back to sign in
+          </Link>
+        }
+      >
+        <AuthFormBody>
+          <p className="auth-prose text-sm">
+            If you do not see the message within a few minutes, check your spam folder or request
+            another link from the sign-in page.
+          </p>
+        </AuthFormBody>
+      </AuthSplitLayout>
     );
   }
 
   return (
-    <AuthLayout
+    <AuthSplitLayout
+      variant="forgot-password"
       title="Forgot password"
-      subtitle="Enter the email associated with your account and we'll send you a reset link."
+      subtitle="Enter the email associated with your StateTrack account. We will send a secure reset link that expires in 15 minutes."
+      footer={
+        <p className="w-full text-center text-sm text-text-secondary">
+          Remember your password?{' '}
+          <Link to="/login" className="link-brand font-semibold">
+            Back to sign in
+          </Link>
+        </p>
+      }
     >
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-text-primary">
-            Email
-          </label>
-          <input
+      <AuthFormBody>
+        <form onSubmit={onSubmit} noValidate className="auth-form">
+          <AuthFormField
             id="email"
-            type="email"
-            autoComplete="email"
-            aria-invalid={errors.email ? 'true' : 'false'}
-            {...register('email')}
-            className="mt-1 block w-full rounded border border-border bg-bg-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-            placeholder="you@example.com"
-          />
-          {errors.email && (
-            <p role="alert" className="mt-1 text-xs text-red">
-              {errors.email.message}
+            label={
+              <span className="inline-flex items-center gap-2">
+                <span>Registered email</span>
+                <Mail className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden />
+              </span>
+            }
+            error={errors.email?.message}
+            hint="Use the same address you used when creating your account."
+          >
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              aria-invalid={errors.email ? 'true' : 'false'}
+              {...register('email')}
+              className="input-field w-full"
+              placeholder="you@example.com"
+            />
+          </AuthFormField>
+
+          {serverError ? (
+            <p role="alert" className="auth-error">
+              {serverError}
             </p>
-          )}
-        </div>
+          ) : null}
 
-        {serverError && (
-          <p role="alert" className="text-xs text-red">
-            {serverError}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className={`w-full rounded px-3 py-2 text-sm font-medium text-white ${
-            isSubmitting
-              ? 'cursor-not-allowed bg-accent-dark opacity-60'
-              : 'bg-accent hover:bg-accent-dark'
-          }`}
-        >
-          {isSubmitting ? 'Sending…' : 'Send reset link'}
-        </button>
-
-        <Link
-          to="/login"
-          className="block text-center text-sm text-text-secondary hover:text-text-primary"
-        >
-          Back to sign in
-        </Link>
-      </form>
-    </AuthLayout>
+          <div className="auth-form-actions">
+            <button type="submit" disabled={isSubmitting} className="btn-primary w-full py-3">
+              {isSubmitting ? 'Sending…' : 'Send reset link'}
+            </button>
+          </div>
+        </form>
+      </AuthFormBody>
+    </AuthSplitLayout>
   );
 }

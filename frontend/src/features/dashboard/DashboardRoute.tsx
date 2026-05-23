@@ -122,7 +122,7 @@ export function DashboardRoute() {
           <h1 className="text-xl font-semibold text-text-primary">Session not valid</h1>
           <p className="mt-3 text-sm text-text-secondary">{gate.message}</p>
           <Link
-            className="mt-6 inline-block text-sm font-medium text-accent-light underline underline-offset-2"
+            className="link-brand mt-6 inline-block text-sm underline underline-offset-2"
             to="/login"
             replace
           >
@@ -144,7 +144,7 @@ export function DashboardRoute() {
             This dashboard URL does not match your signed-in account.
           </p>
           <Link
-            className="mt-6 inline-block text-sm font-medium text-accent-light underline underline-offset-2"
+            className="link-brand mt-6 inline-block text-sm underline underline-offset-2"
             to={`/dashboard/${gate.canonicalUserId}`}
             replace
           >
@@ -162,7 +162,7 @@ export function DashboardRoute() {
           <h1 className="text-xl font-semibold text-text-primary">Could not load dashboard</h1>
           <p className="mt-3 text-sm text-text-secondary">{gate.message}</p>
           <Link
-            className="mt-6 inline-block text-sm font-medium text-accent-light underline underline-offset-2"
+            className="link-brand mt-6 inline-block text-sm underline underline-offset-2"
             to="/dashboard"
             replace
           >

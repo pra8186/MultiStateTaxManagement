@@ -35,7 +35,7 @@ describe('ForgotPasswordPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/email/i), 'not-an-email');
+    await user.type(screen.getByRole('textbox', { name: /registered email/i }), 'not-an-email');
     await user.click(screen.getByRole('button', { name: /send reset link/i }));
 
     expect(await screen.findByText(/valid email/i)).toBeInTheDocument();
@@ -47,11 +47,11 @@ describe('ForgotPasswordPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/email/i), 'test@example.com');
+    await user.type(screen.getByRole('textbox', { name: /registered email/i }), 'test@example.com');
     await user.click(screen.getByRole('button', { name: /send reset link/i }));
 
     expect(
-      await screen.findByText(/password reset link has been sent to your registered email id/i),
+      await screen.findByText(/password reset link has been sent to your registered email/i),
     ).toBeInTheDocument();
     expect(mockForgot).toHaveBeenCalledWith({ email: 'test@example.com' });
   });
@@ -61,7 +61,7 @@ describe('ForgotPasswordPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(screen.getByLabelText(/email/i), 'test@example.com');
+    await user.type(screen.getByRole('textbox', { name: /registered email/i }), 'test@example.com');
     await user.click(screen.getByRole('button', { name: /send reset link/i }));
 
     expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();

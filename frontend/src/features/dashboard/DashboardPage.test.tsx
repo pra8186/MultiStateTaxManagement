@@ -40,7 +40,18 @@ vi.mock('@/hooks/useComputeData', () => ({
   useComputeData: vi.fn(),
 }));
 
+vi.mock('@/hooks/usePriorYearHasWorkEntries', () => ({
+  usePriorYearHasWorkEntries: vi.fn(() => ({
+    data: false,
+    isLoading: false,
+    isError: false,
+    error: null,
+  })),
+}));
+
 import { useComputeData } from '@/hooks/useComputeData';
+import { usePriorYearHasWorkEntries } from '@/hooks/usePriorYearHasWorkEntries';
+import { getCalendarYearAnchor } from '@/lib/dashboardYears';
 
 const SAMPLE: ComputeResult = {
   profileId: '22222222-2222-2222-2222-222222222222',
@@ -93,9 +104,16 @@ function renderAtRoute(userId: string = '22222222-2222-2222-2222-222222222222') 
 }
 
 const mockedUseComputeData = vi.mocked(useComputeData);
+const mockedUsePriorYearHasWorkEntries = vi.mocked(usePriorYearHasWorkEntries);
 
 beforeEach(() => {
   mockedUseComputeData.mockReset();
+  mockedUsePriorYearHasWorkEntries.mockReturnValue({
+    data: false,
+    isLoading: false,
+    isError: false,
+    error: null,
+  } as ReturnType<typeof usePriorYearHasWorkEntries>);
 });
 
 afterEach(() => {
@@ -164,9 +182,10 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/start by adding your first work day entry/i)).toBeInTheDocument();
   });
 
-  it('shows the year dropdown with 2026 as the default and only 2026/2027/2028 as options', () => {
+  it('shows the year dropdown defaulting to current year with current and next year options', () => {
+    const current = getCalendarYearAnchor();
     mockedUseComputeData.mockReturnValue({
-      data: SAMPLE,
+      data: { ...SAMPLE, taxYear: current },
       isLoading: false,
       isError: false,
       error: null,
@@ -175,14 +194,22 @@ describe('DashboardPage', () => {
 
     renderAtRoute();
     const select = screen.getByLabelText(/tax year/i) as HTMLSelectElement;
-    expect(select.value).toBe('2026');
+    expect(select.value).toBe(String(current));
     const optionValues = Array.from(select.options).map((o) => o.value);
-    expect(optionValues).toEqual(['2026', '2027', '2028']);
+    expect(optionValues).toEqual([String(current), String(current + 1)]);
   });
 
-  it('refetches with the new year when the user changes the year dropdown', async () => {
+  it('includes the prior year in options when prior-year work entries exist', () => {
+    const current = getCalendarYearAnchor();
+    const prior = current - 1;
+    mockedUsePriorYearHasWorkEntries.mockReturnValue({
+      data: true,
+      isLoading: false,
+      isError: false,
+      error: null,
+    } as ReturnType<typeof usePriorYearHasWorkEntries>);
     mockedUseComputeData.mockReturnValue({
-      data: SAMPLE,
+      data: { ...SAMPLE, taxYear: current },
       isLoading: false,
       isError: false,
       error: null,
@@ -190,9 +217,27 @@ describe('DashboardPage', () => {
     } as unknown as ReturnType<typeof useComputeData>);
 
     renderAtRoute();
-    await userEvent.selectOptions(screen.getByLabelText(/tax year/i), '2027');
+    const optionValues = Array.from(
+      (screen.getByLabelText(/tax year/i) as HTMLSelectElement).options,
+    ).map((o) => o.value);
+    expect(optionValues).toEqual([String(prior), String(current), String(current + 1)]);
+  });
+
+  it('refetches with the new year when the user changes the year dropdown', async () => {
+    const current = getCalendarYearAnchor();
+    const next = current + 1;
+    mockedUseComputeData.mockReturnValue({
+      data: { ...SAMPLE, taxYear: current },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useComputeData>);
+
+    renderAtRoute();
+    await userEvent.selectOptions(screen.getByLabelText(/tax year/i), String(next));
 
     const lastCall = mockedUseComputeData.mock.calls.at(-1);
-    expect(lastCall?.[1]).toBe(2027);
+    expect(lastCall?.[1]).toBe(next);
   });
 });

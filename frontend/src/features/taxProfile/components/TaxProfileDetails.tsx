@@ -18,7 +18,7 @@ export function TaxProfileDetails({ profile }: TaxProfileDetailsProps) {
     <div className="mx-auto max-w-2xl rounded-2xl bg-bg-card p-8 shadow-xl">
       <div className="flex items-center gap-4 border-b border-border pb-6">
         <div
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-accent-light text-xl font-semibold text-white"
+          className="flex h-16 w-16 items-center justify-center rounded-md bg-navy text-xl font-bold text-on-dark"
           aria-hidden="true"
         >
           {initials}

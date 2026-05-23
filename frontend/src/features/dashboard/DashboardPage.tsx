@@ -3,19 +3,26 @@ import {
   Building2,
   Calendar,
   FileCheck2,
+  LayoutDashboard,
   Map,
   Percent,
   Wallet,
 } from 'lucide-react';
 
+import type { ComputeResult } from '@/api/computeApi';
 import { isHttpStatus } from '@/api/client';
-import { CHART_COLORS } from './chartTheme';
+import { PageContainer } from '@/components/PageContainer';
+import { PageSection } from '@/components/PageSection';
 import { useAuth } from '@/providers/AuthContext';
 import { useComputeData } from '@/hooks/useComputeData';
+import { usePriorYearHasWorkEntries } from '@/hooks/usePriorYearHasWorkEntries';
 import { useLatestTaxProfile } from '@/features/taxProfile/hooks/useLatestTaxProfile';
+import {
+  getCalendarYearAnchor,
+  mergeDashboardYearOptions,
+} from '@/lib/dashboardYears';
 import { formatCurrency, formatPercent, formatNumber } from '@/lib/format';
 import { stateNameFromCode } from '@/lib/stateNames';
-
 import { KpiCard } from './components/KpiCard';
 import { StateDetailsTable } from './components/StateDetailsTable';
 import { IncomeChart } from './components/IncomeChart';
@@ -26,19 +33,55 @@ import { ErrorMessage } from './components/ErrorMessage';
 import { YearSelect } from './components/YearSelect';
 import { EmptyState } from './components/EmptyState';
 
-const BASE_YEAR_OPTIONS: readonly number[] = [2026, 2027, 2028];
+interface DashboardPageHeaderProps {
+  data: ComputeResult | null | undefined;
+  selectedYear: number;
+  loadingProfile?: boolean;
+  yearOptionsLoading?: boolean;
+  yearOptions: readonly number[];
+  onYearChange: (year: number) => void;
+}
 
-/** Only if `/profiles/me/latest` has no profile and `profileTaxYear` is not passed from the route. */
-const SELECTOR_YEAR_WHEN_NO_PROFILE = 2026;
-
-function mergeYearOptions(...extraYears: (number | undefined)[]): readonly number[] {
-  const set = new Set<number>(BASE_YEAR_OPTIONS);
-  for (const y of extraYears) {
-    if (y !== undefined) {
-      set.add(y);
-    }
-  }
-  return Array.from(set).sort((a, b) => a - b);
+function DashboardPageHeader({
+  data,
+  selectedYear,
+  loadingProfile,
+  yearOptionsLoading,
+  yearOptions,
+  onYearChange,
+}: DashboardPageHeaderProps) {
+  return (
+    <header className="dashboard-hero flex flex-wrap items-end justify-between gap-5 px-6 py-6 sm:px-8">
+      <div className="flex min-w-0 items-start gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-navy text-on-dark">
+          <LayoutDashboard className="h-6 w-6" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-[1.75rem]">
+            Tax dashboard
+          </h1>
+          <p className="mt-1 text-sm text-text-secondary">
+            {loadingProfile
+              ? 'Loading your tax profile…'
+              : (
+                  <>
+                    Tax year {data?.taxYear ?? selectedYear}
+                    {data ? ` · ${data.filingStatus.replace('_', ' ')}` : ''}
+                  </>
+                )}
+          </p>
+        </div>
+      </div>
+      {!loadingProfile ? (
+        <YearSelect
+          value={selectedYear}
+          onChange={onYearChange}
+          options={yearOptions}
+          loading={yearOptionsLoading}
+        />
+      ) : null}
+    </header>
+  );
 }
 
 export interface DashboardPageProps {
@@ -57,15 +100,20 @@ export function DashboardPage(props: DashboardPageProps = {}) {
   const latestTaxYearFromSystem =
     profileTaxYear ?? latestProfile?.taxYear ?? undefined;
 
-  const defaultTaxYearForSelector =
-    latestTaxYearFromSystem ?? SELECTOR_YEAR_WHEN_NO_PROFILE;
+  const calendarYear = getCalendarYearAnchor();
+
+  const defaultTaxYearForSelector = latestTaxYearFromSystem ?? calendarYear;
 
   const [yearOverride, setYearOverride] = useState<number | undefined>(undefined);
   const selectedYear = yearOverride ?? defaultTaxYearForSelector;
 
+  const { data: priorYearHasEntries = false, isLoading: isPriorYearProbeLoading } =
+    usePriorYearHasWorkEntries(user?.userId);
+
   const yearOptions = useMemo(
-    () => mergeYearOptions(latestTaxYearFromSystem, yearOverride),
-    [latestTaxYearFromSystem, yearOverride],
+    () =>
+      mergeDashboardYearOptions(priorYearHasEntries, latestTaxYearFromSystem, yearOverride),
+    [priorYearHasEntries, latestTaxYearFromSystem, yearOverride],
   );
 
   const awaitingLatestProfileYear =
@@ -84,64 +132,56 @@ export function DashboardPage(props: DashboardPageProps = {}) {
 
   if (!user) {
     return (
-      <div className="p-6">
+      <PageContainer>
         <ErrorMessage
           title="Not logged in"
           message="Please log in to view your tax dashboard."
         />
-      </div>
+      </PageContainer>
     );
   }
+
+  const headerProps = {
+    data,
+    selectedYear,
+    yearOptions,
+    yearOptionsLoading: isPriorYearProbeLoading,
+    onYearChange: setYearOverride,
+  };
 
   if (awaitingLatestProfileYear) {
     return (
-      <div className="flex flex-col gap-6 p-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold text-text-primary">Tax dashboard</h1>
-            <p className="text-sm text-text-secondary">Loading your tax profile…</p>
-          </div>
-        </header>
+      <PageContainer className="flex flex-col gap-8">
+        <DashboardPageHeader {...headerProps} loadingProfile />
         <LoadingSkeleton />
-      </div>
+      </PageContainer>
     );
   }
 
-  const header = (
-    <header className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">Tax dashboard</h1>
-        <p className="text-sm text-text-secondary">
-          Tax year {data?.taxYear ?? selectedYear}
-          {data ? ` · ${data.filingStatus.replace('_', ' ')}` : ''}
-        </p>
-      </div>
-      <YearSelect value={selectedYear} onChange={setYearOverride} options={yearOptions} />
-    </header>
-  );
+  const header = <DashboardPageHeader {...headerProps} />;
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-6 p-6">
+      <PageContainer className="flex flex-col gap-8">
         {header}
         <LoadingSkeleton />
-      </div>
+      </PageContainer>
     );
   }
 
   // 404 (no profile / no entries for year) → empty state, not error.
   if (isError && isHttpStatus(error, 404)) {
     return (
-      <div className="flex flex-col gap-6 p-6">
+      <PageContainer className="flex flex-col gap-8">
         {header}
         <EmptyState taxYear={selectedYear} />
-      </div>
+      </PageContainer>
     );
   }
 
   if (isError || !data || !kpis) {
     return (
-      <div className="flex flex-col gap-6 p-6">
+      <PageContainer className="flex flex-col gap-8">
         {header}
         <ErrorMessage
           message={error?.message ?? 'Unable to fetch tax computation. Please try again.'}
@@ -149,27 +189,32 @@ export function DashboardPage(props: DashboardPageProps = {}) {
             void refetch();
           }}
         />
-      </div>
+      </PageContainer>
     );
   }
 
   // Empty data: no states means no work day entries to summarize.
   if (data.states.length === 0) {
     return (
-      <div className="flex flex-col gap-6 p-6">
+      <PageContainer className="flex flex-col gap-8">
         {header}
         <EmptyState taxYear={data.taxYear} />
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6 p-6">
+    <PageContainer className="flex flex-col gap-8">
       {header}
 
+      <PageSection
+        title="Overview"
+        description="Key metrics for your selected tax year"
+
+      >
       <section
         aria-label="Summary"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
         <KpiCard
           label="Primary residence"
@@ -196,28 +241,31 @@ export function DashboardPage(props: DashboardPageProps = {}) {
           label="Total tax liability"
           value={formatCurrency(data.totalTax, { precise: true })}
           icon={<Wallet className="h-4 w-4" aria-hidden />}
-          accent={CHART_COLORS.accentLight}
+          variant="accent"
         />
         <KpiCard
           label="Effective rate"
           value={formatPercent(data.overallEffectiveRate)}
           icon={<Percent className="h-4 w-4" aria-hidden />}
-          accent={CHART_COLORS.green}
+          variant="success"
         />
       </section>
+      </PageSection>
 
-      <section className="mt-2 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <IncomeChart states={data.states} />
-        <TaxBreakdownChart
-          federalTax={data.federal.totalFederalTax}
-          totalStateTax={data.totalStateTaxAfterCredits}
-        />
-        <DaysWorkedChart states={data.states} />
-      </section>
+      <PageSection title="Analytics" description="Income, tax split, and days by state">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <IncomeChart states={data.states} />
+          <TaxBreakdownChart
+            federalTax={data.federal.totalFederalTax}
+            totalStateTax={data.totalStateTaxAfterCredits}
+          />
+          <DaysWorkedChart states={data.states} />
+        </div>
+      </PageSection>
 
-      <section>
+      <PageSection title="State breakdown" description="Detailed filing status per jurisdiction">
         <StateDetailsTable states={data.states} />
-      </section>
-    </div>
+      </PageSection>
+    </PageContainer>
   );
 }

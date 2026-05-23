@@ -33,43 +33,42 @@ export function ProfileMenu() {
   };
 
   return (
-    <div ref={menuRef} className="relative">
+    <div ref={menuRef} className="relative flex items-center gap-3">
+      <div className="hidden text-right sm:block">
+        <p className="text-sm font-semibold text-navy">
+          {user.firstName} {user.lastName}
+        </p>
+        <p className="max-w-[180px] truncate text-xs text-text-muted">{user.email}</p>
+      </div>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label="Profile menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-full transition-colors hover:bg-bg-card-hover focus:outline-none focus:ring-2 focus:ring-accent-light focus:ring-offset-2 focus:ring-offset-bg-body"
+        className="flex items-center gap-2 rounded-md border border-border bg-bg-card p-1 transition-colors hover:border-border-light hover:bg-bg-card-hover focus:outline-none focus:ring-2 focus:ring-navy/20"
       >
-        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-light text-sm font-semibold text-white">
+        <div className="flex h-9 w-9 items-center justify-center rounded-md bg-navy text-sm font-bold text-on-dark">
           {initials}
         </div>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-xl border border-border bg-bg-card shadow-lg">
-          <div className="border-b border-border px-4 py-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-light text-sm font-semibold text-white">
-                {initials}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-text-primary">
-                  {user.firstName} {user.lastName}
-                </p>
-                <p className="truncate text-xs text-text-secondary">{user.email}</p>
-              </div>
-            </div>
+        <div className="absolute right-0 top-12 z-50 w-64 origin-top-right animate-fade-in overflow-hidden rounded-lg border border-border bg-bg-card shadow-card-hover">
+          <div className="border-b border-border bg-bg-elevated px-4 py-3 sm:hidden">
+            <p className="truncate text-sm font-semibold text-navy">
+              {user.firstName} {user.lastName}
+            </p>
+            <p className="truncate text-xs text-text-muted">{user.email}</p>
           </div>
           <div className="p-1">
             <Link
               to="/tax-profile"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-text-primary transition-colors hover:bg-bg-card-hover"
+              className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-text-primary transition-colors hover:bg-bg-card-hover"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
-                className="h-4 w-4"
+                className="h-4 w-4 text-navy"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -85,7 +84,7 @@ export function ProfileMenu() {
             <button
               type="button"
               onClick={handleLogout}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 transition-colors hover:bg-red-500/10"
+              className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-accent transition-colors hover:bg-red/[0.06]"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"

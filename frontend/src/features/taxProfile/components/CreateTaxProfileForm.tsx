@@ -54,7 +54,7 @@ export function CreateTaxProfileForm() {
             id="homeStateCode"
             {...register('homeStateCode')}
             disabled={statesQuery.isPending}
-            className="w-full rounded-lg border border-border bg-bg-body px-4 py-2.5 text-text-primary focus:border-accent-light focus:outline-none focus:ring-1 focus:ring-accent-light disabled:opacity-50"
+            className="input-field disabled:opacity-50"
           >
             <option value="">
               {statesQuery.isPending ? 'Loading states...' : 'Select a state...'}
@@ -87,7 +87,7 @@ export function CreateTaxProfileForm() {
           <select
             id="filingStatus"
             {...register('filingStatus')}
-            className="w-full rounded-lg border border-border bg-bg-body px-4 py-2.5 text-text-primary focus:border-accent-light focus:outline-none focus:ring-1 focus:ring-accent-light"
+            className="input-field"
           >
             <option value="">Select filing status...</option>
             {FILING_STATUS_OPTIONS.map((opt) => (
@@ -117,7 +117,7 @@ export function CreateTaxProfileForm() {
             max={20}
             step={1}
             {...register('dependentCount', { valueAsNumber: true })}
-            className="w-full rounded-lg border border-border bg-bg-body px-4 py-2.5 text-text-primary focus:border-accent-light focus:outline-none focus:ring-1 focus:ring-accent-light"
+            className="input-field"
           />
           {errors.dependentCount && (
             <p className="mt-1 text-sm text-red-500" role="alert">
@@ -129,7 +129,7 @@ export function CreateTaxProfileForm() {
         <button
           type="submit"
           disabled={createMutation.isPending || statesQuery.isPending}
-          className="mt-2 w-full rounded-lg bg-accent-light px-4 py-2.5 font-semibold text-white transition-colors hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="btn-primary mt-2 w-full disabled:cursor-not-allowed disabled:opacity-50"
         >
           {createMutation.isPending ? 'Creating...' : 'Create tax profile'}
         </button>

@@ -4,7 +4,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { RootLayout } from '@/layouts/RootLayout';
 import { AppShell } from '@/layouts/AppShell';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { LoadingSkeleton } from '@/features/dashboard/components/LoadingSkeleton';
+import { DebouncedButterflyFallback } from '@/components/DebouncedButterflyFallback';
 import { ComingSoonPage } from '@/features/comingSoon/ComingSoonPage';
 import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
 import { LoginPage } from '@/pages/LoginPage';
@@ -25,25 +25,13 @@ const WorkLogEntryRoute = lazy(() =>
 );
 
 const workLogEntryRouteElement = (
-  <Suspense
-    fallback={
-      <div className="p-6">
-        <LoadingSkeleton />
-      </div>
-    }
-  >
+  <Suspense fallback={<DebouncedButterflyFallback seed={2} />}>
     <WorkLogEntryRoute />
   </Suspense>
 );
 
 const dashboardRouteElement = (
-  <Suspense
-    fallback={
-      <div className="p-6">
-        <LoadingSkeleton />
-      </div>
-    }
-  >
+  <Suspense fallback={<DebouncedButterflyFallback seed={1} />}>
     <DashboardRoute />
   </Suspense>
 );

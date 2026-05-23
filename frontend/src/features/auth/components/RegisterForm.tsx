@@ -1,12 +1,14 @@
 import { useState, type ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
+import { Lock, Mail, User } from 'lucide-react';
 
 import { registerSchema, type RegisterFormValues } from '../schemas/registerSchema';
 import { useRegister } from '../hooks/useRegister';
 import { PasswordStrengthMeter } from './PasswordStrengthMeter';
 import { formatSsnDisplay, stripSsn } from '@/lib/ssnFormat';
 import { PasswordInput } from '@/components/PasswordInput';
+import { AuthFormBody, AuthFormField, AuthFormSection } from './AuthFormField';
 
 export function RegisterForm() {
   const {
@@ -44,108 +46,114 @@ export function RegisterForm() {
     });
   };
 
+  const labelWithIcon = (Icon: typeof User, text: string) => (
+    <span className="inline-flex items-center gap-2">
+      <span>{text}</span>
+      <Icon className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden />
+    </span>
+  );
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-      <div>
-        <label htmlFor="firstName" className="block text-sm font-medium text-text-primary">
-          First name
-        </label>
-        <input
-          id="firstName"
-          type="text"
-          autoComplete="given-name"
-          {...register('firstName')}
-          className="mt-1 w-full rounded-sm border border-border bg-bg-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
-        />
-        {errors.firstName && (
-          <p className="mt-1 text-xs text-red" role="alert">
-            {errors.firstName.message}
-          </p>
-        )}
-      </div>
+    <AuthFormBody>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="auth-form">
+        <AuthFormSection title="Personal information">
+          <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
+            <AuthFormField
+              id="firstName"
+              label={labelWithIcon(User, 'First name')}
+              error={errors.firstName?.message}
+            >
+              <input
+                id="firstName"
+                type="text"
+                autoComplete="given-name"
+                placeholder="Jane"
+                {...register('firstName')}
+                className="input-field w-full"
+              />
+            </AuthFormField>
 
-      <div>
-        <label htmlFor="lastName" className="block text-sm font-medium text-text-primary">
-          Last name
-        </label>
-        <input
-          id="lastName"
-          type="text"
-          autoComplete="family-name"
-          {...register('lastName')}
-          className="mt-1 w-full rounded-sm border border-border bg-bg-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
-        />
-        {errors.lastName && (
-          <p className="mt-1 text-xs text-red" role="alert">
-            {errors.lastName.message}
-          </p>
-        )}
-      </div>
+            <AuthFormField id="lastName" label="Last name" error={errors.lastName?.message}>
+              <input
+                id="lastName"
+                type="text"
+                autoComplete="family-name"
+                placeholder="Doe"
+                {...register('lastName')}
+                className="input-field w-full"
+              />
+            </AuthFormField>
+          </div>
+        </AuthFormSection>
 
-      <div>
-        <label htmlFor="email" className="block text-sm font-medium text-text-primary">
-          Email
-        </label>
-        <input
-          id="email"
-          type="email"
-          autoComplete="email"
-          {...register('email')}
-          className="mt-1 w-full rounded-sm border border-border bg-bg-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
-        />
-        {errors.email && (
-          <p className="mt-1 text-xs text-red" role="alert">
-            {errors.email.message}
-          </p>
-        )}
-      </div>
+        <AuthFormSection
+          title="Account credentials"
+          description="Use a work email you check regularly. We will send a verification link before you can access the dashboard."
+        >
+          <AuthFormField
+            id="email"
+            label={labelWithIcon(Mail, 'Work email')}
+            error={errors.email?.message}
+          >
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@company.com"
+              {...register('email')}
+              className="input-field w-full"
+            />
+          </AuthFormField>
 
-      <div>
-        <label htmlFor="password" className="block text-sm font-medium text-text-primary">
-          Password
-        </label>
-        <PasswordInput
-          id="password"
-          autoComplete="new-password"
-          {...register('password')}
-          className="mt-1 w-full rounded-sm border border-border bg-bg-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
-        />
-        <PasswordStrengthMeter password={passwordValue} />
-        {errors.password && (
-          <p className="mt-1 text-xs text-red" role="alert">
-            {errors.password.message}
-          </p>
-        )}
-      </div>
+          <AuthFormField
+            id="password"
+            label={labelWithIcon(Lock, 'Password')}
+            error={errors.password?.message}
+          >
+            <PasswordInput
+              id="password"
+              autoComplete="new-password"
+              placeholder="Create a strong password"
+              {...register('password')}
+              className="input-field w-full"
+            />
+            <PasswordStrengthMeter password={passwordValue} />
+          </AuthFormField>
+        </AuthFormSection>
 
-      <div>
-        <label htmlFor="ssn" className="block text-sm font-medium text-text-primary">
-          Social Security Number
-        </label>
-        <input
-          id="ssn"
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="XXX-XX-XXXX"
-          value={ssnDisplay}
-          onChange={handleSsnChange}
-          className="mt-1 w-full rounded-sm border border-border bg-bg-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
-        />
-        {errors.ssn && (
-          <p className="mt-1 text-xs text-red" role="alert">
-            {errors.ssn.message}
-          </p>
-        )}
-      </div>
+        <AuthFormSection
+          title="Tax profile (required)"
+          description="Your Social Security Number is used to match your tax profile and compute obligations. It is transmitted securely and never displayed in full after registration."
+          variant="highlight"
+        >
+          <AuthFormField id="ssn" label="Social Security Number" error={errors.ssn?.message}>
+            <input
+              id="ssn"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="XXX-XX-XXXX"
+              value={ssnDisplay}
+              onChange={handleSsnChange}
+              className="input-field w-full font-mono tracking-wider"
+            />
+          </AuthFormField>
+        </AuthFormSection>
 
-      <button
-        type="submit"
-        disabled={isSubmitting || registerMutation.isPending}
-        className="mt-2 rounded-sm bg-accent px-4 py-2 text-sm font-medium text-text-primary transition-colors hover:bg-accent-dark disabled:opacity-50"
-      >
-        {registerMutation.isPending ? 'Creating account…' : 'Create account'}
-      </button>
-    </form>
+        <div className="auth-form-actions">
+          <button
+            type="submit"
+            disabled={isSubmitting || registerMutation.isPending}
+            className="btn-primary w-full py-3 text-base"
+          >
+            {registerMutation.isPending ? 'Creating account…' : 'Create account'}
+          </button>
+          <p className="auth-prose">
+            By creating an account, you agree to use StateTrack for lawful tax record-keeping
+            purposes.
+          </p>
+        </div>
+      </form>
+    </AuthFormBody>
   );
 }

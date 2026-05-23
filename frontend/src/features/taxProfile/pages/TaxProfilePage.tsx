@@ -1,3 +1,6 @@
+import { Loader2 } from 'lucide-react';
+
+import { PageContainer } from '@/components/PageContainer';
 import { useLatestTaxProfile } from '../hooks/useLatestTaxProfile';
 import { TaxProfileDetails } from '../components/TaxProfileDetails';
 import { CreateTaxProfileForm } from '../components/CreateTaxProfileForm';
@@ -7,19 +10,18 @@ export function TaxProfilePage() {
 
   if (profileQuery.isPending) {
     return (
-      <div
-        className="flex min-h-[60vh] items-center justify-center"
-        role="status"
-        aria-label="Loading"
-      >
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-accent-light border-t-transparent" />
-      </div>
+      <PageContainer className="flex min-h-[60vh] items-center justify-center">
+        <div role="status" aria-label="Loading">
+          <Loader2 className="h-10 w-10 animate-spin text-navy" aria-hidden />
+        </div>
+      </PageContainer>
     );
   }
 
   if (profileQuery.isError) {
     return (
-      <div className="mx-auto mt-12 max-w-md rounded-2xl bg-bg-card p-6 shadow-xl">
+      <PageContainer className="mx-auto mt-12 max-w-md">
+        <div className="surface-card p-6">
         <h2 className="text-lg font-semibold text-text-primary">Couldn&apos;t load your profile</h2>
         <p className="mt-2 text-sm text-text-secondary">
           Something went wrong while fetching your tax profile.
@@ -27,19 +29,20 @@ export function TaxProfilePage() {
         <button
           type="button"
           onClick={() => profileQuery.refetch()}
-          className="mt-4 rounded-lg bg-accent-light px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-dark"
+          className="btn-primary mt-4"
         >
           Retry
         </button>
-      </div>
+        </div>
+      </PageContainer>
     );
   }
 
   const profile = profileQuery.data;
 
   return (
-    <div className="px-4 py-8">
+    <PageContainer>
       {profile ? <TaxProfileDetails profile={profile} /> : <CreateTaxProfileForm />}
-    </div>
+    </PageContainer>
   );
 }

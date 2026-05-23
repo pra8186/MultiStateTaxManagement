@@ -1,3 +1,5 @@
+import { AlertCircle } from 'lucide-react';
+
 interface ErrorMessageProps {
   title?: string;
   message: string;
@@ -12,18 +14,17 @@ export function ErrorMessage({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded border border-red/40 bg-red/10 p-5 text-text-primary"
+      className="flex flex-col items-start gap-4 rounded-lg border border-red/25 bg-red/[0.06] p-5 sm:flex-row sm:items-center"
     >
-      <div>
-        <h3 className="text-sm font-semibold text-red">{title}</h3>
-        <p className="mt-1 text-sm text-text-secondary">{message}</p>
+      <div className="flex gap-3">
+        <AlertCircle className="h-5 w-5 shrink-0 text-accent" aria-hidden />
+        <div>
+          <h3 className="text-sm font-bold text-accent">{title}</h3>
+          <p className="mt-1 text-sm text-text-secondary">{message}</p>
+        </div>
       </div>
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded border border-border bg-bg-card px-3 py-1.5 text-sm font-medium text-text-primary hover:bg-bg-card-hover focus:outline-none focus:ring-2 focus:ring-accent"
-        >
+        <button type="button" onClick={onRetry} className="btn-primary shrink-0">
           Retry
         </button>
       ) : null}

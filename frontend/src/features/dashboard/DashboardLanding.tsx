@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 
 import { getMe } from '@/api/authApi';
+import { PageContainer } from '@/components/PageContainer';
 import { sessionValidationMessage } from '@/features/workLog/authSessionMessages';
 import { useAuth } from '@/providers/AuthContext';
 
@@ -41,9 +43,9 @@ export function DashboardLanding() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-accent-light border-t-transparent" />
-      </div>
+      <PageContainer className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-navy" aria-label="Loading" />
+      </PageContainer>
     );
   }
 
@@ -53,28 +55,29 @@ export function DashboardLanding() {
 
   if (errorMessage) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <div className="max-w-md rounded border border-border bg-bg-card p-8 text-center">
+      <PageContainer className="flex min-h-[60vh] items-center justify-center">
+        <div className="surface-card max-w-md p-8 text-center">
           <h1 className="text-xl font-semibold text-text-primary">Cannot open dashboard</h1>
           <p className="mt-3 text-sm text-text-secondary">{errorMessage}</p>
           <Link
-            className="mt-6 inline-block text-sm font-medium text-accent-light underline underline-offset-2"
+            className="link-brand mt-6 inline-block text-sm underline underline-offset-2"
             to="/login"
             replace
           >
             Sign in
           </Link>
         </div>
-      </div>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="flex min-h-[60vh] items-center justify-center p-6">
-      <div className="max-w-md rounded border border-border bg-bg-card p-8 text-center">
+    <PageContainer className="flex min-h-[60vh] items-center justify-center">
+      <div className="surface-card max-w-md p-8 text-center">
+        <Loader2 className="mx-auto mb-3 h-6 w-6 animate-spin text-navy" aria-hidden />
         <h1 className="text-xl font-semibold text-text-primary">Opening dashboard…</h1>
         <p className="mt-2 text-sm text-text-secondary">Verifying your session.</p>
       </div>
-    </div>
+    </PageContainer>
   );
 }
