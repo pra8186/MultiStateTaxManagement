@@ -4,9 +4,9 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
-import toast from 'react-hot-toast';
 import { useAuth } from '@/providers/AuthContext';
-import { isHttpStatus } from '@/api/client';
+import { isBackendUnavailableError, isHttpStatus } from '@/api/client';
+import { showApiErrorToast, showErrorToast } from '@/lib/appToast';
 import { beginGlobalLoading, endGlobalLoading } from '@/lib/globalLoadingStore';
 import { PasswordInput } from '@/components/PasswordInput';
 import { AuthSplitLayout } from '@/features/auth/components/AuthSplitLayout';
@@ -46,13 +46,16 @@ export function LoginPage() {
       const target = u.hasTaxProfile ? from : '/tax-profile';
       navigate(target, { replace: true });
     } catch (error: unknown) {
+      if (isBackendUnavailableError(error)) {
+        return;
+      }
       if (isHttpStatus(error, 401)) {
-        toast.error('Invalid email or password');
+        showErrorToast('Invalid email or password');
       } else if (isHttpStatus(error, 403)) {
-        toast.error('Please verify your email before signing in.');
+        showErrorToast('Please verify your email before signing in.');
         navigate('/check-your-email', { state: { email: data.email } });
       } else {
-        toast.error('Login failed. Please try again.');
+        showApiErrorToast(error, 'Login failed. Please try again.');
       }
     } finally {
       setIsSubmitting(false);
@@ -62,7 +65,7 @@ export function LoginPage() {
 
   const handleGoogleSuccess = async (response: CredentialResponse) => {
     if (!response.credential) {
-      toast.error('Google sign-in failed');
+      showErrorToast('Google sign-in failed');
       return;
     }
     setIsSubmitting(true);
@@ -72,10 +75,13 @@ export function LoginPage() {
       const target = u.hasTaxProfile ? from : '/tax-profile';
       navigate(target, { replace: true });
     } catch (error: unknown) {
+      if (isBackendUnavailableError(error)) {
+        return;
+      }
       if (isHttpStatus(error, 401)) {
-        toast.error('No account found for this email. Please register first.');
+        showErrorToast('No account found for this email. Please register first.');
       } else {
-        toast.error('Google sign-in failed. Please try again.');
+        showApiErrorToast(error, 'Google sign-in failed. Please try again.');
       }
     } finally {
       setIsSubmitting(false);
@@ -144,7 +150,7 @@ export function LoginPage() {
         <div className="flex w-full justify-center">
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
-            onError={() => toast.error('Google sign-in failed')}
+            onError={() => showErrorToast('Google sign-in failed')}
             theme="outline"
             size="large"
             text="signin_with"

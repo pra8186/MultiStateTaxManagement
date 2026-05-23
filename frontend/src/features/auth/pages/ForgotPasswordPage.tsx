@@ -6,6 +6,11 @@ import { Mail } from 'lucide-react';
 import * as yup from 'yup';
 
 import { forgotPassword } from '@/api/passwordResetApi';
+import {
+  BACKEND_SERVER_TIMEOUT_MESSAGE,
+  getUserFacingApiErrorMessage,
+  isBackendUnavailableError,
+} from '@/api/client';
 import { beginGlobalLoading, endGlobalLoading } from '@/lib/globalLoadingStore';
 import { AuthFormBody, AuthFormField } from '../components/AuthFormField';
 import { AuthSplitLayout } from '../components/AuthSplitLayout';
@@ -41,8 +46,14 @@ export function ForgotPasswordPage() {
     try {
       await forgotPassword({ email: values.email });
       setSubmitted(true);
-    } catch {
-      setServerError('Something went wrong. Please try again in a moment.');
+    } catch (err) {
+      if (isBackendUnavailableError(err)) {
+        setServerError(BACKEND_SERVER_TIMEOUT_MESSAGE);
+        return;
+      }
+      setServerError(
+        getUserFacingApiErrorMessage(err, 'Something went wrong. Please try again in a moment.'),
+      );
     } finally {
       endGlobalLoading();
     }

@@ -1,4 +1,4 @@
-import { getApiErrorMessage, isHttpStatus } from '@/api/client';
+import { getApiErrorMessage, getUserFacingApiErrorMessage, isHttpStatus } from '@/api/client';
 
 /** User-facing message for failed session / JWT validation via /api/v1/auth/me. */
 export function sessionValidationMessage(error: unknown): string {
@@ -12,5 +12,8 @@ export function sessionValidationMessage(error: unknown): string {
   if (isHttpStatus(error, 403)) {
     return 'You are not authorized to access this page. Please sign in again.';
   }
-  return 'Unable to verify your session. Please try again or sign in.';
+  return getUserFacingApiErrorMessage(
+    error,
+    'Unable to verify your session. Please try again or sign in.',
+  );
 }

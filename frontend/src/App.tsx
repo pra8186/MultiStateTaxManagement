@@ -11,7 +11,15 @@ export function App() {
     <GoogleOAuthProvider clientId={googleClientId}>
       <QueryProvider>
         <RouterProvider router={router} />
-        <Toaster position="top-right" />
+        <Toaster
+          position="top-right"
+          gutter={12}
+          containerClassName="app-toast-container"
+          toastOptions={{
+            className: '',
+            duration: 5000,
+          }}
+        />
       </QueryProvider>
     </GoogleOAuthProvider>
   );

@@ -158,6 +158,7 @@ class UserTaxOverviewDisplayServiceTest {
         assertEquals("SINGLE", body.summary().filingStatus());
         assertTrue(body.summary().workStates().contains("VA") && body.summary().workStates().contains("MD"));
         assertEquals(2025, body.summary().taxYear());
+        assertEquals(2, body.summary().statesWorkedCount());
         assertTrue(body.perStateRatesAndThresholds().stream().anyMatch(r -> "45".equals(r.filingThresholdDays())));
         assertTrue(body.perStateRatesAndThresholds().stream().anyMatch(r -> "30".equals(r.filingThresholdDays())));
     }
@@ -195,6 +196,7 @@ class UserTaxOverviewDisplayServiceTest {
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertEquals("(none for tax year)", response.getBody().summary().workStates());
+        assertEquals(0, response.getBody().summary().statesWorkedCount());
         assertTrue(response.getBody().perStateRatesAndThresholds().isEmpty());
 
         service.displayUserTaxOverviewFromInput(emptyUser.getUserId().toString());
@@ -212,5 +214,41 @@ class UserTaxOverviewDisplayServiceTest {
         entityManager.clear();
 
         assertThrows(DataNotFoundException.class, () -> service.displayUserTaxOverview(otherId));
+    }
+
+    @Test
+    void test_displayUserTaxOverview_excludes_home_state_when_no_work_entry_for_home() {
+        User remoteUser = new User("remoteonly@example.com", "hash", "Alex", "Jones", "ssn-remote-only-1");
+        entityManager.persist(remoteUser);
+
+        State va = entityManager.find(State.class, "VA");
+        State md = entityManager.find(State.class, "MD");
+        TaxProfile remoteProfile = new TaxProfile(remoteUser, va, 2025, FilingStatus.SINGLE);
+        entityManager.persist(remoteProfile);
+
+        WorkDayEntry mdOnly = new WorkDayEntry(remoteProfile, md,
+                LocalDate.of(2025, 3, 1), LocalDate.of(2025, 9, 30),
+                new BigDecimal("60000.00"), WorkType.REMOTE);
+        entityManager.persist(mdOnly);
+        entityManager.flush();
+        entityManager.clear();
+
+        ResponseEntity<UserTaxOverviewResponse> response =
+                service.displayUserTaxOverview(remoteUser.getUserId(), 2025);
+
+        assertEquals(200, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals("MD", response.getBody().summary().workStates());
+        assertEquals(1, response.getBody().summary().statesWorkedCount());
+        assertEquals("VA — Virginia", response.getBody().summary().primaryState());
+    }
+
+    @Test
+    void test_displayUserTaxOverview_uses_requested_tax_year() {
+        ResponseEntity<UserTaxOverviewResponse> response =
+                service.displayUserTaxOverview(user.getUserId(), 2025);
+
+        assertEquals(2025, response.getBody().summary().taxYear());
+        assertEquals(2, response.getBody().summary().statesWorkedCount());
     }
 }

@@ -1,12 +1,14 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2, Pencil } from 'lucide-react';
 
 import { PageContainer } from '@/components/PageContainer';
 import { useLatestTaxProfile } from '../hooks/useLatestTaxProfile';
+import { useRequestEditTaxProfile } from '../hooks/useRequestEditTaxProfile';
 import { TaxProfileDetails } from '../components/TaxProfileDetails';
 import { CreateTaxProfileForm } from '../components/CreateTaxProfileForm';
 
 export function TaxProfilePage() {
   const profileQuery = useLatestTaxProfile();
+  const editMutation = useRequestEditTaxProfile();
 
   if (profileQuery.isPending) {
     return (
@@ -42,7 +44,24 @@ export function TaxProfilePage() {
 
   return (
     <PageContainer>
-      {profile ? <TaxProfileDetails profile={profile} /> : <CreateTaxProfileForm />}
+      {profile ? (
+        <div className="mx-auto max-w-2xl space-y-4">
+          <p className="flex justify-stretch sm:justify-end">
+            <button
+              type="button"
+              onClick={() => editMutation.mutate()}
+              disabled={editMutation.isPending}
+              className="btn-primary inline-flex w-full items-center justify-center gap-2 sm:w-auto disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Pencil className="h-4 w-4" aria-hidden />
+              {editMutation.isPending ? 'Checking...' : 'Edit profile'}
+            </button>
+          </p>
+          <TaxProfileDetails profile={profile} />
+        </div>
+      ) : (
+        <CreateTaxProfileForm />
+      )}
     </PageContainer>
   );
 }

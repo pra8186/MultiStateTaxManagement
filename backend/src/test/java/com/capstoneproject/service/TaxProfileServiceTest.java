@@ -17,8 +17,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -50,6 +54,7 @@ class TaxProfileServiceTest {
 
     @BeforeEach
     void setUp() {
+        SecurityContextHolder.clearContext();
         taxProfileRepository.deleteAll();
         userRepository.deleteAll();
         stateRepository.deleteAll();
@@ -527,8 +532,9 @@ class TaxProfileServiceTest {
 
         var latest = taxProfileService.findLatestForUser(first.getUserId());
         assertTrue(latest.isPresent());
-        // The most recent by createdAt is the second insertion.
+        // Highest tax year up to the current calendar year (2024 here).
         assertEquals(second.getProfileId(), latest.get().getProfileId());
+        assertEquals(2024, latest.get().getTaxYear());
     }
 
     @Test
@@ -606,6 +612,62 @@ class TaxProfileServiceTest {
         assertTrue(ex.getMessage().contains("already exists"));
     }
 
+    @Test
+    void updateProfileForCurrentUser_onlyCurrentYearProfile_createsNextYearProfile() {
+        User user = userRepository.save(new User(
+                "nextYearCreate@example.com", "$2a$10$abc", "Next", "Year", "ENC_SSN_NY"));
+        setAuthenticatedUser(user.getUserId());
+
+        State ca = stateRepository.findById("CA").orElseThrow();
+        taxProfileRepository.save(new TaxProfile(
+                user, ca, java.time.Year.now().getValue(), FilingStatus.SINGLE));
+
+        CreateMyTaxProfileRequest req = new CreateMyTaxProfileRequest("NY", "MFJ", 2);
+        TaxProfile profile = taxProfileService.updateProfileForCurrentUser(req);
+
+        assertEquals(java.time.Year.now().getValue() + 1, profile.getTaxYear());
+        assertEquals(FilingStatus.MFJ, profile.getFilingStatus());
+        assertEquals("NY", profile.getHomeState().getStateCode());
+        assertEquals(2, profile.getDependentCount());
+    }
+
+    @Test
+    void updateProfileForCurrentUser_nextYearProfileExists_updatesExistingProfile() {
+        User user = userRepository.save(new User(
+                "nextYearUpdate@example.com", "$2a$10$abc", "Update", "Year", "ENC_SSN_UY"));
+        setAuthenticatedUser(user.getUserId());
+
+        State ca = stateRepository.findById("CA").orElseThrow();
+        int nextYear = java.time.Year.now().getValue() + 1;
+        TaxProfile existing = taxProfileRepository.save(new TaxProfile(
+                user, ca, nextYear, FilingStatus.SINGLE));
+        existing.setDependentCount(0);
+
+        CreateMyTaxProfileRequest req = new CreateMyTaxProfileRequest("TX", "HOH", 3);
+        TaxProfile profile = taxProfileService.updateProfileForCurrentUser(req);
+
+        assertEquals(existing.getProfileId(), profile.getProfileId());
+        assertEquals(nextYear, profile.getTaxYear());
+        assertEquals(FilingStatus.HOH, profile.getFilingStatus());
+        assertEquals("TX", profile.getHomeState().getStateCode());
+        assertEquals(3, profile.getDependentCount());
+    }
+
+    @Test
+    void updateProfileForCurrentUser_noExistingProfile_createsNextYearProfile() {
+        User user = userRepository.save(new User(
+                "noPrior@example.com", "$2a$10$abc", "No", "Prior", "ENC_SSN_NP"));
+        setAuthenticatedUser(user.getUserId());
+
+        CreateMyTaxProfileRequest req = new CreateMyTaxProfileRequest("FL", "MFS", 1);
+        TaxProfile profile = taxProfileService.updateProfileForCurrentUser(req);
+
+        assertEquals(java.time.Year.now().getValue() + 1, profile.getTaxYear());
+        assertEquals(FilingStatus.MFS, profile.getFilingStatus());
+        assertEquals("FL", profile.getHomeState().getStateCode());
+        assertEquals(1, profile.getDependentCount());
+    }
+
     // ========== HELPER METHODS ==========
 
     private CreateTaxProfileRequest buildRequest(String firstName, String lastName, String email,
@@ -623,6 +685,11 @@ class TaxProfileServiceTest {
         request.setFilingStatus(filingStatus);
         request.setDependentCount(dependentCount);
         return request;
+    }
+
+    private void setAuthenticatedUser(java.util.UUID userId) {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(userId, null, Collections.emptyList()));
     }
 
     private void seedStates() {

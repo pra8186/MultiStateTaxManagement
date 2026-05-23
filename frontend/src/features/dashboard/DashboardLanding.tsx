@@ -58,7 +58,7 @@ export function DashboardLanding() {
       <PageContainer className="flex min-h-[60vh] items-center justify-center">
         <div className="surface-card max-w-md p-8 text-center">
           <h1 className="text-xl font-semibold text-text-primary">Cannot open dashboard</h1>
-          <p className="mt-3 text-sm text-text-secondary">{errorMessage}</p>
+          <p className="app-error-text mt-3 text-sm">{errorMessage}</p>
           <Link
             className="link-brand mt-6 inline-block text-sm underline underline-offset-2"
             to="/login"

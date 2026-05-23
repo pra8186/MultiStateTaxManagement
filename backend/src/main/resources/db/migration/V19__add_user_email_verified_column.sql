@@ -3,4 +3,4 @@ ALTER TABLE users
 
 -- Existing users predate the verification flow; treat them as already verified
 -- so the new gate doesn't lock them out on next login.
-UPDATE users SET email_verified = TRUE;
+update users set email_verified='t' where user_id='00000000-0000-4000-8000-000000000099';

@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,17 +50,40 @@ class UserTaxOverviewControllerTest {
                         "VA — Virginia",
                         "SINGLE",
                         "VA, MD",
-                        2025),
+                        2025,
+                        2),
                 List.of(new StateTaxRateThresholdRow(
                         "VA", "Virginia", "45", "MARGINAL",
                         null, null, null)));
-        when(service.displayUserTaxOverview(userId)).thenReturn(ResponseEntity.ok(body));
+        when(service.displayUserTaxOverview(eq(userId), isNull())).thenReturn(ResponseEntity.ok(body));
 
         mockMvc.perform(get("/api/v1/users/{userId}/tax-overview", userId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary.fullName").value("Jane Smith"))
                 .andExpect(jsonPath("$.summary.taxYear").value(2025))
+                .andExpect(jsonPath("$.summary.statesWorkedCount").value(2))
                 .andExpect(jsonPath("$.perStateRatesAndThresholds[0].stateCode").value("VA"));
+    }
+
+    @Test
+    void test_getUserTaxOverview_passes_year_query_param() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UserTaxOverviewResponse body = new UserTaxOverviewResponse(
+                new UserTaxOverviewSummaryRow(
+                        "Jane Smith",
+                        "VA — Virginia",
+                        "SINGLE",
+                        "MD",
+                        2024,
+                        1),
+                List.of());
+        when(service.displayUserTaxOverview(userId, 2024)).thenReturn(ResponseEntity.ok(body));
+
+        mockMvc.perform(get("/api/v1/users/{userId}/tax-overview", userId).param("year", "2024"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.taxYear").value(2024))
+                .andExpect(jsonPath("$.summary.statesWorkedCount").value(1))
+                .andExpect(jsonPath("$.summary.workStates").value("MD"));
     }
 
     @Test
@@ -71,7 +96,7 @@ class UserTaxOverviewControllerTest {
     @Test
     void test_getUserTaxOverview_returns_404_when_data_missing() throws Exception {
         UUID userId = UUID.randomUUID();
-        when(service.displayUserTaxOverview(userId))
+        when(service.displayUserTaxOverview(userId, null))
                 .thenThrow(new DataNotFoundException("No tax profile for user " + userId + " and tax year 2025"));
 
         mockMvc.perform(get("/api/v1/users/{userId}/tax-overview", userId))

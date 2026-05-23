@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
-import toast from 'react-hot-toast';
 import {
   createMyTaxProfile,
   type CreateTaxProfilePayload,
   type TaxProfileDetails,
 } from '@/api/taxProfileApi';
+import { getUserFacingApiErrorMessage } from '@/api/client';
+import { showErrorToast, showInfoToast, showSuccessToast } from '@/lib/appToast';
 import { TAX_PROFILE_QUERY_KEY } from './useLatestTaxProfile';
 import { useAuth } from '@/providers/AuthContext';
 
@@ -27,7 +28,7 @@ function toCreateError(err: unknown): CreateTaxProfileError {
   }
   return {
     status: 0,
-    message: 'Network error. Please check your connection and try again.',
+    message: getUserFacingApiErrorMessage(err),
     isDuplicateProfile: false,
   };
 }
@@ -45,19 +46,19 @@ export function useCreateMyTaxProfile() {
       }
     },
     onSuccess: async () => {
-      toast.success('Tax profile created');
+      showSuccessToast('Tax profile created');
       await queryClient.invalidateQueries({ queryKey: TAX_PROFILE_QUERY_KEY });
       await refresh();
     },
     onError: async (err) => {
       if (err.isDuplicateProfile) {
-        toast('Profile already exists — refreshing.', { icon: 'ℹ️' });
+        showInfoToast('Profile already exists — refreshing.');
         await queryClient.invalidateQueries({ queryKey: TAX_PROFILE_QUERY_KEY });
         await refresh();
       } else if (err.status >= 400 && err.status < 500) {
-        toast.error(err.message);
+        showErrorToast(err.message);
       } else {
-        toast.error('Something went wrong. Please try again.');
+        showErrorToast(getUserFacingApiErrorMessage(err));
       }
     },
   });

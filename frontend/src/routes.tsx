@@ -10,6 +10,7 @@ import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
 import { LoginPage } from '@/pages/LoginPage';
 import { SignupPage } from '@/features/auth/pages/SignupPage';
 import { TaxProfilePage } from '@/features/taxProfile/pages/TaxProfilePage';
+import { UpdateTaxProfilePage } from '@/features/taxProfile/pages/UpdateTaxProfilePage';
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { CheckYourEmailPage } from '@/features/auth/pages/CheckYourEmailPage';
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
           { path: 'dashboard', element: <DashboardLanding /> },
           { path: 'dashboard/:userId', element: dashboardRouteElement },
           { path: 'tax-profile', element: <TaxProfilePage /> },
+          { path: 'tax-profile/update', element: <UpdateTaxProfilePage /> },
           { path: 'work-day-entry', element: <WorkLogLanding /> },
           { path: 'work-day-entry/:userId', element: workLogEntryRouteElement },
           { path: 'reports', element: <ComingSoonPage feature="Reports" /> },

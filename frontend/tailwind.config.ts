@@ -60,10 +60,20 @@ const config: Config = {
           '0%': { backgroundPosition: '-200% 0' },
           '100%': { backgroundPosition: '200% 0' },
         },
+        'toast-in': {
+          '0%': { opacity: '0', transform: 'translateX(16px) scale(0.96)' },
+          '100%': { opacity: '1', transform: 'translateX(0) scale(1)' },
+        },
+        'toast-out': {
+          '0%': { opacity: '1', transform: 'translateX(0) scale(1)' },
+          '100%': { opacity: '0', transform: 'translateX(12px) scale(0.96)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 0.35s ease-out forwards',
         shimmer: 'shimmer 1.6s ease-in-out infinite',
+        'toast-in': 'toast-in 0.28s ease-out forwards',
+        'toast-out': 'toast-out 0.2s ease-in forwards',
       },
       transitionTimingFunction: {
         smooth: 'cubic-bezier(0.4, 0, 0.2, 1)',

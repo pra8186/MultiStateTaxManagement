@@ -1,7 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
 import { createElement, type ReactNode } from 'react';
 import type { AxiosError } from 'axios';
 
@@ -9,11 +8,10 @@ vi.mock('@/api/taxProfileApi', () => ({
   createMyTaxProfile: vi.fn(),
 }));
 
-vi.mock('react-hot-toast', () => ({
-  default: Object.assign(vi.fn(), {
-    success: vi.fn(),
-    error: vi.fn(),
-  }),
+vi.mock('@/lib/appToast', () => ({
+  showSuccessToast: vi.fn(),
+  showErrorToast: vi.fn(),
+  showInfoToast: vi.fn(),
 }));
 
 const refreshMock = vi.fn().mockResolvedValue(undefined);
@@ -30,12 +28,13 @@ vi.mock('@/providers/AuthContext', () => ({
 }));
 
 import { createMyTaxProfile } from '@/api/taxProfileApi';
+import { showErrorToast, showSuccessToast } from '@/lib/appToast';
 import { useCreateMyTaxProfile } from './useCreateMyTaxProfile';
 import { TAX_PROFILE_QUERY_KEY } from './useLatestTaxProfile';
 
 const mockedCreate = vi.mocked(createMyTaxProfile);
-const mockedToastSuccess = vi.mocked(toast.success);
-const mockedToastError = vi.mocked(toast.error);
+const mockedToastSuccess = vi.mocked(showSuccessToast);
+const mockedToastError = vi.mocked(showErrorToast);
 
 interface WrapperResult {
   Wrapper: ({ children }: { children: ReactNode }) => ReturnType<typeof createElement>;

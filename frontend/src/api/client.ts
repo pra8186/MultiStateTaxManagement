@@ -1,7 +1,61 @@
 import axios from 'axios';
 
+export const BACKEND_SERVER_TIMEOUT_MESSAGE = 'Backend server Connection time out';
+
 export function isHttpStatus(error: unknown, status: number): boolean {
   return axios.isAxiosError(error) && error.response?.status === status;
+}
+
+/**
+ * True when the request never reached a healthy backend (network down, proxy timeout, etc.).
+ */
+export function isBackendUnavailableError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) {
+    return false;
+  }
+  if (!error.response) {
+    const code = error.code ?? '';
+    return (
+      code === 'ERR_NETWORK' ||
+      code === 'ECONNABORTED' ||
+      code === 'ETIMEDOUT' ||
+      code === 'ERR_CONNECTION_REFUSED' ||
+      code === 'ECONNREFUSED' ||
+      error.message === 'Network Error'
+    );
+  }
+  const status = error.response.status;
+  if (status === 502 || status === 503 || status === 504) {
+    return true;
+  }
+  // Dev/preview proxy often returns 5xx with a non-API body when the backend is unreachable.
+  if (status >= 500 && getApiErrorMessage(error) == null) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * User-facing message for any API failure, including backend unavailable.
+ */
+export function getUserFacingApiErrorMessage(
+  error: unknown,
+  fallback = 'Something went wrong. Please try again.',
+): string {
+  if (isBackendUnavailableError(error)) {
+    return BACKEND_SERVER_TIMEOUT_MESSAGE;
+  }
+  const fromApi = getApiErrorMessage(error);
+  if (fromApi) {
+    return fromApi;
+  }
+  if (axios.isAxiosError(error) && error.message.trim() !== '') {
+    return error.message;
+  }
+  if (error instanceof Error && error.message.trim() !== '') {
+    return error.message;
+  }
+  return fallback;
 }
 
 /**
@@ -77,6 +131,11 @@ export const apiClient = axios.create({
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (isBackendUnavailableError(error)) {
+      void import('@/lib/appToast').then(({ showBackendTimeoutToast }) => {
+        showBackendTimeoutToast();
+      });
+    }
     if (
       axios.isAxiosError(error) &&
       error.response?.status === 401 &&

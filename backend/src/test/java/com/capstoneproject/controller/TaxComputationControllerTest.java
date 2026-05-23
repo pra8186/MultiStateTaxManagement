@@ -2,11 +2,14 @@ package com.capstoneproject.controller;
 
 import com.capstoneproject.dto.FederalTaxDetail;
 import com.capstoneproject.dto.TaxComputationResult;
+import com.capstoneproject.dto.TaxSimulationResult;
 import com.capstoneproject.exception.DataNotFoundException;
 import com.capstoneproject.exception.TaxComputationException;
 import com.capstoneproject.exception.TaxProfileNotFoundException;
+import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.filter.JwtAuthenticationFilter;
 import com.capstoneproject.service.TaxComputationService;
+import com.capstoneproject.service.TaxSimulationService;
 import com.capstoneproject.util.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +36,9 @@ class TaxComputationControllerTest {
 
     @MockitoBean
     private TaxComputationService service;
+
+    @MockitoBean
+    private TaxSimulationService simulationService;
 
     @MockitoBean
     private JwtUtil jwtUtil;
@@ -126,5 +132,60 @@ class TaxComputationControllerTest {
                         .param("year", String.valueOf(year)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").value("Internal server error"));
+    }
+
+    @Test
+    void testSimulateTaxReturns200WithValidResult() throws Exception {
+        UUID userId = UUID.randomUUID();
+        TaxSimulationResult result = new TaxSimulationResult(
+                new BigDecimal("42900.00"),
+                new BigDecimal("2100.00"),
+                new BigDecimal("5000.00"));
+
+        when(simulationService.simulate(
+                userId, "VA", new BigDecimal("50000.00"), "ONSITE", 200)).thenReturn(result);
+
+        mockMvc.perform(get("/api/v1/simulation")
+                        .param("userId", userId.toString())
+                        .param("state", "VA")
+                        .param("income", "50000.00")
+                        .param("workType", "ONSITE")
+                        .param("workDays", "200"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.netIncomeAfterDeductionsAndRelaxations").value(42900.00))
+                .andExpect(jsonPath("$.workingStateTaxDeducted").value(2100.00))
+                .andExpect(jsonPath("$.centralTaxDeducted").value(5000.00));
+    }
+
+    @Test
+    void testSimulateTaxReturns400ForInvalidWorkType() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(simulationService.simulate(
+                userId, "VA", new BigDecimal("50000.00"), "BAD", 200))
+                .thenThrow(new ValidationException("Invalid work type: BAD. Valid values are: REMOTE, ONSITE, CONFERENCE, RELOCATION."));
+
+        mockMvc.perform(get("/api/v1/simulation")
+                        .param("userId", userId.toString())
+                        .param("state", "VA")
+                        .param("income", "50000.00")
+                        .param("workType", "BAD")
+                        .param("workDays", "200"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testSimulateTaxReturns404WhenProfileNotFound() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(simulationService.simulate(
+                userId, "VA", new BigDecimal("50000.00"), "ONSITE", 200))
+                .thenThrow(new TaxProfileNotFoundException("No tax profile found"));
+
+        mockMvc.perform(get("/api/v1/simulation")
+                        .param("userId", userId.toString())
+                        .param("state", "VA")
+                        .param("income", "50000.00")
+                        .param("workType", "ONSITE")
+                        .param("workDays", "200"))
+                .andExpect(status().isNotFound());
     }
 }

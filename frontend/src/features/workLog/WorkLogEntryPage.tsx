@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useQuery } from '@tanstack/react-query';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { useParams } from 'react-router-dom';
-import toast from 'react-hot-toast';
 import * as yup from 'yup';
 import { CalendarDays, CheckCircle2, ClipboardList } from 'lucide-react';
 
 import { fetchStates } from '@/api/statesApi';
 import { createWorkDayEntry, validateWorkDayEntryRange } from '@/api/workDayEntryApi';
+import { getUserFacingApiErrorMessage } from '@/api/client';
 import { PageContainer } from '@/components/PageContainer';
+import { showApiErrorToast, showSuccessToast } from '@/lib/appToast';
 import {
   compareDateInputs,
   isValidDateInput,
@@ -20,6 +20,7 @@ import {
 } from '@/lib/dates';
 
 import { ErrorMessage } from '@/features/dashboard/components/ErrorMessage';
+import { TaxSimulatorPanel } from '@/features/workLog/TaxSimulatorPanel';
 import { WorkLogTriDatePicker } from '@/features/workLog/WorkLogTriDatePicker';
 
 const WORK_TYPES = ['REMOTE', 'ONSITE', 'CONFERENCE', 'RELOCATION'] as const;
@@ -32,19 +33,6 @@ interface WorkLogFormValues {
   endDate: string;
   workingState: string;
   workType: WorkTypeValue | '';
-}
-
-function messageFromUnknownHttpError(error: unknown): string {
-  if (axios.isAxiosError(error) && error.response?.data && typeof error.response.data === 'object') {
-    const d = error.response.data as Record<string, unknown>;
-    if (typeof d.message === 'string') return d.message;
-    if (typeof d.error === 'string') {
-      if (typeof d.detail === 'string' && d.detail.length > 0) return `${d.error}: ${d.detail}`;
-      return d.error;
-    }
-  }
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong. Please try again.';
 }
 
 function buildSchema() {
@@ -177,7 +165,7 @@ export function WorkLogEntryPage() {
         } catch (err: unknown) {
           if (cancelled) return;
           setDateRangeOk(false);
-          setDateRangeMessage(messageFromUnknownHttpError(err));
+          setDateRangeMessage(getUserFacingApiErrorMessage(err));
         } finally {
           if (!cancelled) setDateRangeChecking(false);
         }
@@ -202,7 +190,7 @@ export function WorkLogEntryPage() {
           income: Number.parseFloat(values.grossIncome),
           workType: values.workType as WorkTypeValue,
         });
-        toast.success('Work day entry saved.');
+        showSuccessToast('Work day entry saved.');
         const nextToday = toDateInputValue(new Date());
         reset({
           grossIncome: '',
@@ -214,7 +202,7 @@ export function WorkLogEntryPage() {
         setDateRangeOk(false);
         setDateRangeMessage(null);
       } catch (err: unknown) {
-        toast.error(messageFromUnknownHttpError(err));
+        showApiErrorToast(err);
       }
     },
     [userId, dateRangeOk, reset],
@@ -239,7 +227,7 @@ export function WorkLogEntryPage() {
   }
 
   return (
-    <PageContainer className="mx-auto max-w-4xl">
+    <PageContainer className="mx-auto max-w-6xl">
       <header className="dashboard-hero mb-8 flex items-start gap-4 px-6 py-6 sm:px-8">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-navy text-on-dark">
           <CalendarDays className="h-6 w-6" aria-hidden />
@@ -255,7 +243,7 @@ export function WorkLogEntryPage() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_240px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
         <form
           className="surface-card flex flex-col gap-6 p-6 sm:p-8"
           onSubmit={handleSubmit(onSubmit)}
@@ -467,18 +455,21 @@ export function WorkLogEntryPage() {
           </div>
         </form>
 
-        <aside className="hidden lg:block">
-          <div className="surface-card sticky top-24 space-y-4 p-5">
-            <div className="flex items-center gap-2 text-navy">
-              <ClipboardList className="h-5 w-5" aria-hidden />
-              <h2 className="text-sm font-semibold text-text-primary">Tips</h2>
+        <aside className="flex flex-col gap-6">
+          <div className="hidden lg:block">
+            <div className="surface-card sticky top-24 space-y-4 p-5">
+              <div className="flex items-center gap-2 text-navy">
+                <ClipboardList className="h-5 w-5" aria-hidden />
+                <h2 className="text-sm font-semibold text-text-primary">Tips</h2>
+              </div>
+              <ul className="space-y-3 text-xs leading-relaxed text-text-secondary">
+                <li>End date can extend through December 31 of the year after your start date.</li>
+                <li>Overlapping entries are blocked automatically before save.</li>
+                <li>Entries feed your tax dashboard for the matching calendar year.</li>
+              </ul>
             </div>
-            <ul className="space-y-3 text-xs leading-relaxed text-text-secondary">
-              <li>End date can extend through December 31 of the year after your start date.</li>
-              <li>Overlapping entries are blocked automatically before save.</li>
-              <li>Entries feed your tax dashboard for the matching calendar year.</li>
-            </ul>
           </div>
+          <TaxSimulatorPanel userId={userId} />
         </aside>
       </div>
     </PageContainer>

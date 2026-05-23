@@ -49,6 +49,25 @@ vi.mock('@/hooks/usePriorYearHasWorkEntries', () => ({
   })),
 }));
 
+vi.mock('@/hooks/useTaxOverviewData', () => ({
+  useTaxOverviewData: vi.fn(() => ({
+    data: {
+      summary: {
+        fullName: 'Test User',
+        primaryState: 'CA — California',
+        filingStatus: 'SINGLE',
+        workStates: 'CA',
+        taxYear: 2026,
+        statesWorkedCount: 1,
+      },
+      perStateRatesAndThresholds: [],
+    },
+    isLoading: false,
+    isError: false,
+    error: null,
+  })),
+}));
+
 import { useComputeData } from '@/hooks/useComputeData';
 import { usePriorYearHasWorkEntries } from '@/hooks/usePriorYearHasWorkEntries';
 import { getCalendarYearAnchor } from '@/lib/dashboardYears';

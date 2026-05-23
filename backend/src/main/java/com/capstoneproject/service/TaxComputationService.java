@@ -166,134 +166,46 @@ public class TaxComputationService {
             logger.debug("Total gross income: {}", totalGrossIncome);
 
             // Step 4: Compute federal tax
-            List<FederalTaxBracket> federalBrackets = federalBracketRepo.findByYearAndStatus(taxYear, filingStatus);
-            if (federalBrackets.isEmpty()) {
-                logger.error("Missing federal tax brackets for year {} and filing status {}",
-                        taxYear, filingStatus);
-                throw new TaxComputationException(
-                        "Tax data is unavailable for tax year " + taxYear
-                                + ". Please contact support.");
-            }
-            FederalTaxDetail federalDetail = buildFederalDetail(totalGrossIncome, federalBrackets);
+            FederalTaxDetail federalDetail =
+                    resolveFederalTaxDetail(totalGrossIncome, taxYear, filingStatus);
 
-            // Step 5: Compute state taxes
-            // Resident-state tax law: home state taxes ALL income, work states tax only local income.
-            // Home state then gets a credit for taxes paid to other states (reciprocity).
-            List<StateTaxDetail> stateDetails = new ArrayList<>();
-            List<ReciprocityCreditDetail> reciprocityCredits = new ArrayList<>();
-
-            // 5a: Process NON-HOME (work) states first — taxed only on income earned in that state
-            BigDecimal totalWorkStateTaxPaid = BigDecimal.ZERO;
+            // Step 5: Each state is taxed on income earned in that state only.
+            // Filing thresholds apply to all states including home.
+            // Home state receives reciprocity credits for taxes paid to work states.
+            List<StateTaxDetail> workStateDetails = new ArrayList<>();
+            StateTaxDetail homeDetailBeforeCredit = null;
 
             for (Map.Entry<String, List<WorkDayEntry>> entry : entriesByState.entrySet()) {
                 String stateCode = entry.getKey();
-                if (stateCode.equals(homeStateCode)) {
-                    continue;
-                }
-
                 List<WorkDayEntry> stateEntries = entry.getValue();
                 BigDecimal stateIncome = aggregateIncome(stateEntries);
                 long daysWorked = computeDaysWorked(stateEntries);
                 String stateName = stateEntries.get(0).getState().getStateName();
-
                 State stateEntity = stateEntries.get(0).getState();
-                StateTaxRule rule = resolveStateTaxRule(stateCode, taxYear, filingStatus, stateEntity);
 
-                if (rule.getBracketType() == BracketType.NONE) {
-                    stateDetails.add(buildZeroTaxStateDetail(
-                            stateCode, stateName, stateIncome, daysWorked, "NONE", false));
-                    continue;
+                StateTaxDetail detail = resolveAndComputeStateTax(
+                        stateCode, stateName, stateEntity, stateIncome, daysWorked, taxYear,
+                        filingStatus, dependentCount, true);
+
+                if (stateCode.equals(homeStateCode)) {
+                    homeDetailBeforeCredit = detail;
+                } else {
+                    workStateDetails.add(detail);
                 }
-
-                if (rule.getFilingThresholdDays() != null && daysWorked < rule.getFilingThresholdDays()) {
-                    logger.debug("State {} below threshold: {} days worked < {} threshold",
-                            stateCode, daysWorked, rule.getFilingThresholdDays());
-                    stateDetails.add(buildZeroTaxStateDetail(
-                            stateCode, stateName, stateIncome, daysWorked,
-                            rule.getBracketType().name(), true));
-                    continue;
-                }
-
-                StateTaxDetail workStateDetail = computeStateTax(
-                        stateCode, stateName, stateIncome, daysWorked, taxYear,
-                        filingStatus, dependentCount, rule);
-
-                totalWorkStateTaxPaid = totalWorkStateTaxPaid.add(workStateDetail.stateTaxBeforeCredits());
-                stateDetails.add(workStateDetail);
             }
 
-            // 5b: Process HOME (resident) state — taxed on ALL income, credit for work-state taxes
-            List<WorkDayEntry> homeEntries = entriesByState.get(homeStateCode);
-            long homeDaysWorked = homeEntries != null ? computeDaysWorked(homeEntries) : 0;
-            BigDecimal homeStateLocalIncome = homeEntries != null ? aggregateIncome(homeEntries) : BigDecimal.ZERO;
-            String homeStateName = "";
-            if (homeEntries != null && !homeEntries.isEmpty()) {
-                homeStateName = homeEntries.get(0).getState().getStateName();
-            } else {
-                homeStateName = profile.getHomeState().getStateName();
-            }
+            List<StateTaxDetail> stateDetails = new ArrayList<>();
+            List<ReciprocityCreditDetail> reciprocityCredits = new ArrayList<>();
 
-            State homeStateEntity = profile.getHomeState();
-            StateTaxRule homeRule = resolveStateTaxRule(homeStateCode, taxYear, filingStatus, homeStateEntity);
-
-            if (homeRule.getBracketType() == BracketType.NONE) {
-                stateDetails.add(0, buildZeroTaxStateDetail(
-                        homeStateCode, homeStateName, totalGrossIncome, homeDaysWorked, "NONE", false));
-            } else {
-                // Home state is taxed on totalGrossIncome (all income from all states)
-                StateTaxDetail homeDetailBeforeCredit = computeStateTax(
-                        homeStateCode, homeStateName, totalGrossIncome, homeDaysWorked, taxYear,
-                        filingStatus, dependentCount, homeRule);
-
-                // Compute reciprocity credit: home state gives credit for taxes paid to work states
-                BigDecimal homeStateTaxBeforeCredits = homeDetailBeforeCredit.stateTaxBeforeCredits();
-                BigDecimal totalReciprocityCredit = BigDecimal.ZERO;
-
-                for (StateTaxDetail workDetail : stateDetails) {
-                    if (workDetail.stateTaxBeforeCredits().compareTo(BigDecimal.ZERO) <= 0) {
-                        continue;
-                    }
-                    Optional<ReciprocityAgreement> agreement = reciprocityRepo.findByStatePair(
-                            homeStateCode, workDetail.stateCode());
-                    if (agreement.isPresent()) {
-                        CreditType creditType = agreement.get().getCreditType();
-                        BigDecimal creditAmount;
-                        if (creditType == CreditType.FULL) {
-                            creditAmount = workDetail.stateTaxBeforeCredits();
-                        } else {
-                            creditAmount = workDetail.stateTaxBeforeCredits()
-                                    .multiply(PARTIAL_CREDIT_RATE)
-                                    .setScale(SCALE, ROUNDING);
-                        }
-                        // Credit cannot exceed the home state tax
-                        creditAmount = creditAmount.min(
-                                homeStateTaxBeforeCredits.subtract(totalReciprocityCredit));
-                        totalReciprocityCredit = totalReciprocityCredit.add(creditAmount);
-
-                        reciprocityCredits.add(new ReciprocityCreditDetail(
-                                homeStateCode, workDetail.stateCode(), creditType.name(),
-                                workDetail.stateTaxBeforeCredits(), creditAmount));
-                        logger.debug("Reciprocity credit on home state {} for work state {}: {} ({})",
-                                homeStateCode, workDetail.stateCode(), creditAmount, creditType);
-                    }
+            if (homeDetailBeforeCredit != null) {
+                if ("NONE".equals(homeDetailBeforeCredit.bracketType())) {
+                    stateDetails.add(homeDetailBeforeCredit);
+                } else {
+                    stateDetails.add(applyReciprocityCreditsToHomeState(
+                            homeDetailBeforeCredit, workStateDetails, homeStateCode, reciprocityCredits));
                 }
-
-                BigDecimal homeStateTaxAfterCredits = homeStateTaxBeforeCredits
-                        .subtract(totalReciprocityCredit).max(BigDecimal.ZERO);
-                BigDecimal homeEffectiveRate = totalGrossIncome.compareTo(BigDecimal.ZERO) > 0
-                        ? homeStateTaxAfterCredits.divide(totalGrossIncome, RATE_SCALE, ROUNDING)
-                        : BigDecimal.ZERO;
-
-                stateDetails.add(0, new StateTaxDetail(
-                        homeStateCode, homeStateName, totalGrossIncome, homeDaysWorked,
-                        homeDetailBeforeCredit.bracketType(),
-                        homeDetailBeforeCredit.standardDeduction(),
-                        homeDetailBeforeCredit.dependentExemption(),
-                        homeDetailBeforeCredit.taxableIncome(),
-                        homeStateTaxBeforeCredits, totalReciprocityCredit,
-                        homeStateTaxAfterCredits, homeEffectiveRate,
-                        false, homeDetailBeforeCredit.brackets()));
             }
+            stateDetails.addAll(workStateDetails);
 
             // Step 6: Compute totals
             BigDecimal totalStateTaxBeforeCredits = stateDetails.stream()
@@ -333,7 +245,25 @@ public class TaxComputationService {
         }
     }
 
+    /**
+     * Resolves federal tax brackets and computes federal tax.
+     * When brackets are absent, returns zero federal tax without throwing.
+     */
+    FederalTaxDetail resolveFederalTaxDetail(BigDecimal grossIncome, int taxYear, FilingStatus filingStatus) {
+        List<FederalTaxBracket> federalBrackets =
+                federalBracketRepo.findByYearAndStatus(taxYear, filingStatus);
+        if (federalBrackets.isEmpty()) {
+            logger.debug("No federal tax brackets for {} {} — federal tax is zero", taxYear, filingStatus);
+            return zeroFederalDetail(grossIncome);
+        }
+        return buildFederalDetail(grossIncome, federalBrackets);
+    }
+
     FederalTaxDetail buildFederalDetail(BigDecimal grossIncome, List<FederalTaxBracket> brackets) {
+        if (brackets == null || brackets.isEmpty()) {
+            return zeroFederalDetail(grossIncome);
+        }
+
         List<BracketDetail> bracketDetails = new ArrayList<>();
         BigDecimal totalTax = BigDecimal.ZERO;
 
@@ -356,6 +286,10 @@ public class TaxComputationService {
                 : BigDecimal.ZERO;
 
         return new FederalTaxDetail(grossIncome, totalTax, effectiveRate, bracketDetails);
+    }
+
+    private FederalTaxDetail zeroFederalDetail(BigDecimal grossIncome) {
+        return new FederalTaxDetail(grossIncome, BigDecimal.ZERO, BigDecimal.ZERO, Collections.emptyList());
     }
 
     List<BracketDetail> computeMarginalTaxWithDetails(BigDecimal taxableIncome, List<StateTaxBracket> brackets) {
@@ -395,9 +329,9 @@ public class TaxComputationService {
         List<StateTaxBracket> stateBrackets = stateBracketRepo.findByStateYearAndStatus(
                 stateCode, taxYear, filingStatus);
         if (stateBrackets.isEmpty()) {
-            throw new DataNotFoundException(
-                    "No state tax brackets found for state: " + stateCode
-                            + ", year: " + taxYear + ", status: " + filingStatus);
+            logger.debug("No state tax brackets for {} {} — state tax is zero", stateCode, taxYear);
+            return buildZeroTaxStateDetail(
+                    stateCode, stateName, incomeToTax, daysWorked, "NONE", false);
         }
 
         BigDecimal stateTaxBeforeCredits;
@@ -459,6 +393,53 @@ public class TaxComputationService {
         return total;
     }
 
+    /**
+     * Resolves state tax rules/brackets and computes tax for a state.
+     * When no {@code state_tax_rules} row exists, returns zero tax without throwing.
+     * When brackets are absent, returns zero tax without throwing.
+     * When {@code bracket_type} is {@code NONE}, returns zero tax.
+     *
+     * @param applyFilingThreshold when {@code true}, days below {@code filing_threshold_days} yield zero tax
+     */
+    StateTaxDetail resolveAndComputeStateTax(String stateCode, String stateName, State stateEntity,
+                                             BigDecimal incomeToTax, long daysWorked, int taxYear,
+                                             FilingStatus filingStatus, int dependentCount,
+                                             boolean applyFilingThreshold) {
+        Optional<StateTaxRule> storedRule = stateTaxRuleRepo.findByStateAndYear(stateCode, taxYear);
+        if (storedRule.isEmpty()) {
+            logger.debug("No state_tax_rules row for {} {} — state tax is zero", stateCode, taxYear);
+            return buildZeroTaxStateDetail(stateCode, stateName, incomeToTax, daysWorked, "NONE", false);
+        }
+
+        StateTaxRule rule = storedRule.get();
+        if (rule.getBracketType() == BracketType.NONE) {
+            return buildZeroTaxStateDetail(
+                    stateCode, stateName, incomeToTax, daysWorked, "NONE", false);
+        }
+
+        List<StateTaxBracket> brackets =
+                stateBracketRepo.findByStateYearAndStatus(stateCode, taxYear, filingStatus);
+        if (brackets.isEmpty()) {
+            logger.debug("No state tax brackets for {} {} — state tax is zero", stateCode, taxYear);
+            return buildZeroTaxStateDetail(
+                    stateCode, stateName, incomeToTax, daysWorked, rule.getBracketType().name(), false);
+        }
+
+        if (applyFilingThreshold
+                && rule.getFilingThresholdDays() != null
+                && daysWorked < rule.getFilingThresholdDays()) {
+            logger.debug("State {} below filing threshold: {} days worked < {} threshold",
+                    stateCode, daysWorked, rule.getFilingThresholdDays());
+            return buildZeroTaxStateDetail(
+                    stateCode, stateName, incomeToTax, daysWorked,
+                    rule.getBracketType().name(), true);
+        }
+
+        return computeStateTax(
+                stateCode, stateName, incomeToTax, daysWorked, taxYear,
+                filingStatus, dependentCount, rule);
+    }
+
     private StateTaxDetail buildZeroTaxStateDetail(String stateCode, String stateName,
                                                     BigDecimal stateIncome, long daysWorked,
                                                     String bracketType, boolean belowThreshold) {
@@ -469,41 +450,58 @@ public class TaxComputationService {
                 BigDecimal.ZERO, belowThreshold, Collections.emptyList());
     }
 
-    /**
-     * Returns the persisted {@code state_tax_rules} row for (stateCode, taxYear), or a synthetic
-     * in-memory rule when none exists: {@code filingThresholdDays = 0} (tax applies from the first
-     * day worked), {@code dependentExemption = 0}, and {@link BracketType} inferred from
-     * {@code state_tax_brackets} (one bracket → FLAT, more than one → MARGINAL).
-     *
-     * @throws DataNotFoundException if brackets are also missing for that state/year/status
-     */
-    private StateTaxRule resolveStateTaxRule(String stateCode, int taxYear, FilingStatus filingStatus, State state) {
-        Optional<StateTaxRule> stored = stateTaxRuleRepo.findByStateAndYear(stateCode, taxYear);
-        if (stored.isPresent()) {
-            return stored.get();
-        }
-        return buildSyntheticStateTaxRule(stateCode, taxYear, filingStatus, state);
-    }
+    private StateTaxDetail applyReciprocityCreditsToHomeState(
+            StateTaxDetail homeDetailBeforeCredit,
+            List<StateTaxDetail> workStateDetails,
+            String homeStateCode,
+            List<ReciprocityCreditDetail> reciprocityCredits) {
+        BigDecimal homeStateTaxBeforeCredits = homeDetailBeforeCredit.stateTaxBeforeCredits();
+        BigDecimal totalReciprocityCredit = BigDecimal.ZERO;
 
-    private StateTaxRule buildSyntheticStateTaxRule(
-            String stateCode, int taxYear, FilingStatus filingStatus, State state) {
-        List<StateTaxBracket> brackets =
-                stateBracketRepo.findByStateYearAndStatus(stateCode, taxYear, filingStatus);
-        if (brackets.isEmpty()) {
-            throw new DataNotFoundException(
-                    "No state tax data found for state: " + stateCode + ", year: " + taxYear
-                            + ", status: " + filingStatus
-                            + " (missing both state_tax_rules and state_tax_brackets)");
+        for (StateTaxDetail workDetail : workStateDetails) {
+            if (workDetail.stateTaxBeforeCredits().compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            Optional<ReciprocityAgreement> agreement = reciprocityRepo.findByStatePair(
+                    homeStateCode, workDetail.stateCode());
+            if (agreement.isPresent()) {
+                CreditType creditType = agreement.get().getCreditType();
+                BigDecimal creditAmount;
+                if (creditType == CreditType.FULL) {
+                    creditAmount = workDetail.stateTaxBeforeCredits();
+                } else {
+                    creditAmount = workDetail.stateTaxBeforeCredits()
+                            .multiply(PARTIAL_CREDIT_RATE)
+                            .setScale(SCALE, ROUNDING);
+                }
+                creditAmount = creditAmount.min(
+                        homeStateTaxBeforeCredits.subtract(totalReciprocityCredit));
+                totalReciprocityCredit = totalReciprocityCredit.add(creditAmount);
+
+                reciprocityCredits.add(new ReciprocityCreditDetail(
+                        homeStateCode, workDetail.stateCode(), creditType.name(),
+                        workDetail.stateTaxBeforeCredits(), creditAmount));
+                logger.debug("Reciprocity credit on home state {} for work state {}: {} ({})",
+                        homeStateCode, workDetail.stateCode(), creditAmount, creditType);
+            }
         }
-        BracketType inferred = brackets.size() > 1 ? BracketType.MARGINAL : BracketType.FLAT;
-        StateTaxRule synthetic = new StateTaxRule(state, taxYear, inferred, BigDecimal.ZERO);
-        synthetic.setFilingThresholdDays(0);
-        logger.warn(
-                "No state_tax_rules row for {} {} — using synthetic rule (filingThresholdDays=0, "
-                        + "dependentExemption=0, bracketType={})",
-                stateCode,
-                taxYear,
-                inferred);
-        return synthetic;
+
+        BigDecimal homeStateTaxAfterCredits = homeStateTaxBeforeCredits
+                .subtract(totalReciprocityCredit).max(BigDecimal.ZERO);
+        BigDecimal homeStateIncome = homeDetailBeforeCredit.stateIncome();
+        BigDecimal homeEffectiveRate = homeStateIncome.compareTo(BigDecimal.ZERO) > 0
+                ? homeStateTaxAfterCredits.divide(homeStateIncome, RATE_SCALE, ROUNDING)
+                : BigDecimal.ZERO;
+
+        return new StateTaxDetail(
+                homeDetailBeforeCredit.stateCode(), homeDetailBeforeCredit.stateName(),
+                homeStateIncome, homeDetailBeforeCredit.daysWorked(),
+                homeDetailBeforeCredit.bracketType(),
+                homeDetailBeforeCredit.standardDeduction(),
+                homeDetailBeforeCredit.dependentExemption(),
+                homeDetailBeforeCredit.taxableIncome(),
+                homeStateTaxBeforeCredits, totalReciprocityCredit,
+                homeStateTaxAfterCredits, homeEffectiveRate,
+                homeDetailBeforeCredit.belowThreshold(), homeDetailBeforeCredit.brackets());
     }
 }

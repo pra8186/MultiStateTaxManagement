@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -8,6 +9,7 @@ vi.mock('@/api/passwordResetApi', () => ({
   resetPassword: vi.fn(),
 }));
 
+import { BACKEND_SERVER_TIMEOUT_MESSAGE } from '@/api/client';
 import { forgotPassword } from '@/api/passwordResetApi';
 
 import { ForgotPasswordPage } from './ForgotPasswordPage';
@@ -57,7 +59,7 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('surfaces a generic error if the API call fails', async () => {
-    mockForgot.mockRejectedValue(new Error('boom'));
+    mockForgot.mockRejectedValue(new Error(''));
     const user = userEvent.setup();
     renderPage();
 
@@ -65,5 +67,18 @@ describe('ForgotPasswordPage', () => {
     await user.click(screen.getByRole('button', { name: /send reset link/i }));
 
     expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+  });
+
+  it('shows backend timeout message when the server is unavailable', async () => {
+    const err = new AxiosError('Network Error', 'ERR_NETWORK');
+    err.isAxiosError = true;
+    mockForgot.mockRejectedValue(err);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByRole('textbox', { name: /registered email/i }), 'test@example.com');
+    await user.click(screen.getByRole('button', { name: /send reset link/i }));
+
+    expect(await screen.findByText(BACKEND_SERVER_TIMEOUT_MESSAGE)).toBeInTheDocument();
   });
 });

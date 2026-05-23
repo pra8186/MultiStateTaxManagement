@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import toast from 'react-hot-toast';
-
 import { resendVerificationEmail } from '@/api/authApi';
+import { isBackendUnavailableError } from '@/api/client';
+import { showApiErrorToast, showSuccessToast } from '@/lib/appToast';
 
 import { AuthLayout } from '../AuthLayout';
 
@@ -28,10 +28,12 @@ export function CheckYourEmailPage() {
     setResending(true);
     try {
       await resendVerificationEmail(email);
-      toast.success('Verification email sent. Check your inbox.');
+      showSuccessToast('Verification email sent. Check your inbox.');
       setCooldown(RESEND_COOLDOWN_SECONDS);
-    } catch {
-      toast.error('Could not resend the email. Please try again.');
+    } catch (err: unknown) {
+      if (!isBackendUnavailableError(err)) {
+        showApiErrorToast(err, 'Could not resend the email. Please try again.');
+      }
     } finally {
       setResending(false);
     }

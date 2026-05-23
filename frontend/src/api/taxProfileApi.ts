@@ -41,3 +41,19 @@ export async function getStates(): Promise<StateOption[]> {
   const { data } = await apiClient.get<StateOption[]>('/api/v1/profiles/states');
   return data;
 }
+
+export async function checkEditProfileAllowed(userId: string): Promise<void> {
+  await apiClient.get('/api/v1/profiles/edit_profile', {
+    params: { userId },
+  });
+}
+
+export async function updateMyTaxProfile(
+  payload: CreateTaxProfilePayload,
+): Promise<TaxProfileDetails> {
+  const { data } = await apiClient.put<TaxProfileDetails>(
+    '/api/v1/profiles/update_profile',
+    payload,
+  );
+  return data;
+}

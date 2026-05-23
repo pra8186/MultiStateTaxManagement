@@ -25,6 +25,7 @@ import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -436,6 +437,54 @@ class TaxProfileControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void updateProfile_onlyCurrentYearProfile_createsNextYearProfile() throws Exception {
+        User user = createAuthenticatedUser("updateNextYear@example.com");
+        State ca = stateRepository.findById("CA").orElseThrow();
+        taxProfileRepository.save(new com.capstoneproject.entity.TaxProfile(
+                user, ca, java.time.Year.now().getValue(), com.capstoneproject.entity.FilingStatus.SINGLE));
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "NY");
+        body.put("filingStatus", "MFJ");
+        body.put("dependentCount", 2);
+
+        mockMvc.perform(put("/api/v1/profiles/update_profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.taxYear").value(java.time.Year.now().getValue() + 1))
+                .andExpect(jsonPath("$.homeStateCode").value("NY"))
+                .andExpect(jsonPath("$.filingStatus").value("MFJ"))
+                .andExpect(jsonPath("$.dependentCount").value(2))
+                .andExpect(jsonPath("$.userId").value(user.getUserId().toString()));
+    }
+
+    @Test
+    void updateProfile_nextYearProfileExists_updatesExistingProfile() throws Exception {
+        User user = createAuthenticatedUser("updateExisting@example.com");
+        State ca = stateRepository.findById("CA").orElseThrow();
+        int nextYear = java.time.Year.now().getValue() + 1;
+        com.capstoneproject.entity.TaxProfile existing = taxProfileRepository.save(
+                new com.capstoneproject.entity.TaxProfile(
+                        user, ca, nextYear, com.capstoneproject.entity.FilingStatus.SINGLE));
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("homeStateCode", "TX");
+        body.put("filingStatus", "HOH");
+        body.put("dependentCount", 3);
+
+        mockMvc.perform(put("/api/v1/profiles/update_profile")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profileId").value(existing.getProfileId().toString()))
+                .andExpect(jsonPath("$.taxYear").value(nextYear))
+                .andExpect(jsonPath("$.homeStateCode").value("TX"))
+                .andExpect(jsonPath("$.filingStatus").value("HOH"))
+                .andExpect(jsonPath("$.dependentCount").value(3));
     }
 
     // ========== HELPER METHODS ==========

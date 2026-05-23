@@ -27,6 +27,7 @@ import com.capstoneproject.repository.TaxProfileRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.repository.WorkDayEntryRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -92,7 +93,7 @@ class TaxComputationServiceTest {
         service = new TaxComputationService(
                 taxProfileRepo, taxProfileRepoV1, userRepository, workDayEntryRepo,
                 federalBracketRepo, stateBracketRepo, stateTaxRuleRepo, deductionRepo,
-                reciprocityRepo);
+                reciprocityRepo, new SimpleMeterRegistry());
 
         stateVA = new State("VA", "Virginia");
         stateMD = new State("MD", "Maryland");
@@ -150,17 +151,15 @@ class TaxComputationServiceTest {
         assertTrue(result.federal().totalFederalTax().compareTo(BigDecimal.ZERO) > 0);
         assertEquals(1, result.states().size());
         assertEquals("VA", result.states().get(0).stateCode());
-        // Home state is taxed on totalGrossIncome (same as stateIncome when single state)
         assertEquals(0, new BigDecimal("50000.00").compareTo(result.states().get(0).stateIncome()));
         assertTrue(result.totalTax().compareTo(BigDecimal.ZERO) > 0);
     }
 
     /**
-     * When {@code state_tax_rules} has no row but brackets exist, service uses a synthetic rule
-     * (threshold days 0, no dependent exemption, FLAT vs MARGINAL from bracket count).
+     * When {@code state_tax_rules} has no row, state tax is zero and computation continues.
      */
     @Test
-    void testComputeTaxUsesSyntheticStateTaxRuleWhenRuleRowMissing() {
+    void testComputeTaxReturnsZeroStateTaxWhenRuleRowMissing() {
         TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
         profile.setDependentCount(2);
 
@@ -170,37 +169,19 @@ class TaxComputationServiceTest {
 
         when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
         when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
-        when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(List.of(
-                new FederalTaxBracket(FilingStatus.SINGLE, 2025,
-                        new BigDecimal("0"), new BigDecimal("11600"), new BigDecimal("0.10")),
-                new FederalTaxBracket(FilingStatus.SINGLE, 2025,
-                        new BigDecimal("11600"), new BigDecimal("47150"), new BigDecimal("0.12")),
-                new FederalTaxBracket(FilingStatus.SINGLE, 2025,
-                        new BigDecimal("47150"), new BigDecimal("100525"), new BigDecimal("0.22"))
-        ));
+        when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(simpleFederalBrackets());
         when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.empty());
-        when(deductionRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE))
-                .thenReturn(Optional.of(new StateStandardDeduction(stateVA, FilingStatus.SINGLE, 2025, new BigDecimal("8000"))));
-        when(stateBracketRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE)).thenReturn(List.of(
-                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
-                        new BigDecimal("0"), new BigDecimal("3000"), new BigDecimal("0.02")),
-                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
-                        new BigDecimal("3000"), new BigDecimal("5000"), new BigDecimal("0.03")),
-                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
-                        new BigDecimal("5000"), new BigDecimal("17000"), new BigDecimal("0.05")),
-                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
-                        new BigDecimal("17000"), new BigDecimal("999999999"), new BigDecimal("0.0575"))
-        ));
 
         TaxComputationResult result = service.computeTax(profileId);
 
         assertEquals(1, result.states().size());
         assertEquals("VA", result.states().get(0).stateCode());
-        assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).dependentExemption()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).stateTaxBeforeCredits()));
+        assertTrue(result.federal().totalFederalTax().compareTo(BigDecimal.ZERO) > 0);
     }
 
     @Test
-    void testComputeTaxThrowsWhenStateTaxRuleAndBracketsBothMissing() {
+    void testComputeTaxReturnsZeroStateTaxWhenBracketsMissing() {
         TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
         WorkDayEntry entry = new WorkDayEntry(profile, stateVA,
                 LocalDate.of(2025, 1, 1), LocalDate.of(2025, 6, 30),
@@ -209,11 +190,57 @@ class TaxComputationServiceTest {
         when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
         when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
         when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(simpleFederalBrackets());
-        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.empty());
+        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025))
+                .thenReturn(Optional.of(new StateTaxRule(stateVA, 2025, BracketType.MARGINAL, BigDecimal.ZERO)));
         when(stateBracketRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE))
                 .thenReturn(Collections.emptyList());
 
-        assertThrows(DataNotFoundException.class, () -> service.computeTax(profileId));
+        TaxComputationResult result = service.computeTax(profileId);
+
+        assertEquals(1, result.states().size());
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).stateTaxBeforeCredits()));
+        assertTrue(result.federal().totalFederalTax().compareTo(BigDecimal.ZERO) > 0);
+    }
+
+    @Test
+    void testComputeTaxReturnsZeroStateTaxWhenThresholdPresentButBracketsMissing() {
+        TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
+        WorkDayEntry entry = new WorkDayEntry(profile, stateVA,
+                LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31),
+                new BigDecimal("50000"), WorkType.ONSITE);
+
+        when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
+        when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
+        when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(simpleFederalBrackets());
+        StateTaxRule rule = new StateTaxRule(stateVA, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
+        rule.setFilingThresholdDays(30);
+        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.of(rule));
+        when(stateBracketRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE))
+                .thenReturn(Collections.emptyList());
+
+        TaxComputationResult result = service.computeTax(profileId);
+
+        assertEquals(1, result.states().size());
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).stateTaxBeforeCredits()));
+    }
+
+    @Test
+    void testComputeTaxReturnsZeroStateTaxWhenRuleRowMissingEvenWithOneDayWorked() {
+        TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
+        WorkDayEntry entry = new WorkDayEntry(profile, stateVA,
+                LocalDate.of(2025, 6, 1), LocalDate.of(2025, 6, 1),
+                new BigDecimal("50000"), WorkType.ONSITE);
+
+        when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
+        when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
+        when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(simpleFederalBrackets());
+        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.empty());
+
+        TaxComputationResult result = service.computeTax(profileId);
+
+        assertEquals(1, result.states().size());
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).stateTaxBeforeCredits()));
+        assertTrue(result.federal().totalFederalTax().compareTo(BigDecimal.ZERO) > 0);
     }
 
     @Test
@@ -233,7 +260,7 @@ class TaxComputationServiceTest {
     }
 
     @Test
-    void testComputeTaxThrowsForMissingFederalBrackets() {
+    void testComputeTaxReturnsZeroFederalTaxWhenBracketsMissing() {
         TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
         WorkDayEntry entry = new WorkDayEntry(profile, stateVA,
                 LocalDate.of(2025, 1, 1), LocalDate.of(2025, 6, 30),
@@ -242,8 +269,12 @@ class TaxComputationServiceTest {
         when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
         when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
         when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(Collections.emptyList());
+        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.empty());
 
-        assertThrows(TaxComputationException.class, () -> service.computeTax(profileId));
+        TaxComputationResult result = service.computeTax(profileId);
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.federal().totalFederalTax()));
+        assertEquals(0, new BigDecimal("50000").compareTo(result.federal().grossIncome()));
     }
 
     @Test
@@ -262,7 +293,7 @@ class TaxComputationServiceTest {
         TaxComputationResult result = service.computeTax(profileId);
 
         assertEquals(1, result.states().size());
-        // Home state (TX) has NONE bracket type — taxed on totalGrossIncome but at $0
+        // Home state (TX) has NONE bracket type — local income taxed at $0
         assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).stateTaxBeforeCredits()));
     }
 
@@ -281,9 +312,6 @@ class TaxComputationServiceTest {
         when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
         when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(simpleFederalBrackets());
         when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.of(rule));
-        // Home state uses totalGrossIncome but threshold check still applies
-        when(deductionRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE))
-                .thenReturn(Optional.empty());
         when(stateBracketRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE)).thenReturn(List.of(
                 new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
                         new BigDecimal("0"), new BigDecimal("999999999"), new BigDecimal("0.05"))
@@ -291,11 +319,10 @@ class TaxComputationServiceTest {
 
         TaxComputationResult result = service.computeTax(profileId);
 
-        // Home state is not subject to threshold — it always taxes residents on all income
-        // So home state should compute tax on $5000 (totalGrossIncome)
         assertEquals(1, result.states().size());
         assertEquals("VA", result.states().get(0).stateCode());
-        assertTrue(result.states().get(0).stateTaxBeforeCredits().compareTo(BigDecimal.ZERO) > 0);
+        assertTrue(result.states().get(0).belowThreshold());
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).stateTaxBeforeCredits()));
     }
 
     @Test
@@ -316,6 +343,14 @@ class TaxComputationServiceTest {
 
         assertEquals(0, new BigDecimal("10000.00").compareTo(totalTax));
         assertEquals(3, details.size());
+    }
+
+    @Test
+    void testBuildFederalDetailReturnsZeroWhenBracketsEmpty() {
+        FederalTaxDetail result = service.buildFederalDetail(new BigDecimal("50000"), Collections.emptyList());
+
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.totalFederalTax()));
+        assertEquals(0, new BigDecimal("50000").compareTo(result.grossIncome()));
     }
 
     @Test
@@ -386,11 +421,11 @@ class TaxComputationServiceTest {
         // NJ flat 5%, NY flat 6%, NJ-NY reciprocity FULL
         //
         // Correct:
-        //   NY tax = $40k * 6% = $2,400 (work state, taxed on local income)
-        //   NJ tax on $100k * 5% = $5,000 (home state, taxed on ALL income)
+        //   NY tax = $40k * 6% = $2,400 (taxed on local income)
+        //   NJ tax on $60k * 5% = $3,000 (taxed on local income)
         //   NJ reciprocity credit = $2,400 (credit for tax paid to NY)
-        //   NJ net = $5,000 - $2,400 = $2,600
-        //   Total state tax = $2,400 + $2,600 = $5,000
+        //   NJ net = $3,000 - $2,400 = $600
+        //   Total state tax = $2,400 + $600 = $3,000
 
         TaxProfile profile = new TaxProfile(testUser, stateNJ, 2025, FilingStatus.SINGLE);
         profile.setDependentCount(0);
@@ -440,13 +475,13 @@ class TaxComputationServiceTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(nyDetail.reciprocityCredit()));
         assertEquals(0, new BigDecimal("2400.00").compareTo(nyDetail.stateTaxAfterCredits()));
 
-        // NJ home state: taxed on $100k (all income) * 5% = $5,000, credit $2,400, net $2,600
+        // NJ home state: taxed on $60k * 5% = $3,000, credit $2,400, net $600
         var njDetail = result.states().stream()
                 .filter(s -> s.stateCode().equals("NJ")).findFirst().orElseThrow();
-        assertEquals(0, new BigDecimal("100000.00").compareTo(njDetail.stateIncome()));
-        assertEquals(0, new BigDecimal("5000.00").compareTo(njDetail.stateTaxBeforeCredits()));
+        assertEquals(0, new BigDecimal("60000.00").compareTo(njDetail.stateIncome()));
+        assertEquals(0, new BigDecimal("3000.00").compareTo(njDetail.stateTaxBeforeCredits()));
         assertEquals(0, new BigDecimal("2400.00").compareTo(njDetail.reciprocityCredit()));
-        assertEquals(0, new BigDecimal("2600.00").compareTo(njDetail.stateTaxAfterCredits()));
+        assertEquals(0, new BigDecimal("600.00").compareTo(njDetail.stateTaxAfterCredits()));
 
         // Reciprocity credit detail
         assertEquals(1, result.reciprocityCredits().size());
@@ -454,8 +489,8 @@ class TaxComputationServiceTest {
         assertEquals("NY", result.reciprocityCredits().get(0).workStateCode());
         assertEquals(0, new BigDecimal("2400.00").compareTo(result.reciprocityCredits().get(0).creditAmount()));
 
-        // Total state tax = $2,400 (NY) + $2,600 (NJ net) = $5,000
-        assertEquals(0, new BigDecimal("5000.00").compareTo(result.totalStateTaxAfterCredits()));
+        // Total state tax = $2,400 (NY) + $600 (NJ net) = $3,000
+        assertEquals(0, new BigDecimal("3000.00").compareTo(result.totalStateTaxAfterCredits()));
     }
 
     @Test
@@ -463,10 +498,10 @@ class TaxComputationServiceTest {
         // NJ resident, $60k NJ + $40k NY, NJ flat 5%, NY flat 6%, PARTIAL reciprocity (50%)
         //
         // NY tax = $40k * 6% = $2,400
-        // NJ tax on $100k * 5% = $5,000
+        // NJ tax on $60k * 5% = $3,000
         // NJ credit = $2,400 * 50% = $1,200
-        // NJ net = $5,000 - $1,200 = $3,800
-        // Total = $2,400 + $3,800 = $6,200
+        // NJ net = $3,000 - $1,200 = $1,800
+        // Total = $2,400 + $1,800 = $4,200
 
         TaxProfile profile = new TaxProfile(testUser, stateNJ, 2025, FilingStatus.SINGLE);
         profile.setDependentCount(0);
@@ -508,12 +543,12 @@ class TaxComputationServiceTest {
 
         var njDetail = result.states().stream()
                 .filter(s -> s.stateCode().equals("NJ")).findFirst().orElseThrow();
-        assertEquals(0, new BigDecimal("5000.00").compareTo(njDetail.stateTaxBeforeCredits()));
+        assertEquals(0, new BigDecimal("3000.00").compareTo(njDetail.stateTaxBeforeCredits()));
         assertEquals(0, new BigDecimal("1200.00").compareTo(njDetail.reciprocityCredit()));
-        assertEquals(0, new BigDecimal("3800.00").compareTo(njDetail.stateTaxAfterCredits()));
+        assertEquals(0, new BigDecimal("1800.00").compareTo(njDetail.stateTaxAfterCredits()));
 
-        // Total = $2,400 + $3,800 = $6,200
-        assertEquals(0, new BigDecimal("6200.00").compareTo(result.totalStateTaxAfterCredits()));
+        // Total = $2,400 + $1,800 = $4,200
+        assertEquals(0, new BigDecimal("4200.00").compareTo(result.totalStateTaxAfterCredits()));
     }
 
     @Test
@@ -521,9 +556,9 @@ class TaxComputationServiceTest {
         // Edge case: work-state tax exceeds home-state tax
         // NJ resident, $60k NJ + $40k NY, NJ flat 2%, NY flat 10%
         // NY tax = $40k * 10% = $4,000
-        // NJ tax on $100k * 2% = $2,000
-        // NJ credit = min($4,000, $2,000) = $2,000 (capped — can't get negative home tax)
-        // NJ net = $2,000 - $2,000 = $0
+        // NJ tax on $60k * 2% = $1,200
+        // NJ credit = min($4,000, $1,200) = $1,200 (capped — can't get negative home tax)
+        // NJ net = $1,200 - $1,200 = $0
         // Total = $4,000 + $0 = $4,000
 
         TaxProfile profile = new TaxProfile(testUser, stateNJ, 2025, FilingStatus.SINGLE);
@@ -566,9 +601,9 @@ class TaxComputationServiceTest {
 
         var njDetail = result.states().stream()
                 .filter(s -> s.stateCode().equals("NJ")).findFirst().orElseThrow();
-        assertEquals(0, new BigDecimal("2000.00").compareTo(njDetail.stateTaxBeforeCredits()));
-        // Credit capped at home state tax ($2,000), not full NY tax ($4,000)
-        assertEquals(0, new BigDecimal("2000.00").compareTo(njDetail.reciprocityCredit()));
+        assertEquals(0, new BigDecimal("1200.00").compareTo(njDetail.stateTaxBeforeCredits()));
+        // Credit capped at home state tax ($1,200), not full NY tax ($4,000)
+        assertEquals(0, new BigDecimal("1200.00").compareTo(njDetail.reciprocityCredit()));
         assertEquals(0, BigDecimal.ZERO.compareTo(njDetail.stateTaxAfterCredits()));
 
         // Total = $4,000 (NY) + $0 (NJ) = $4,000
@@ -579,8 +614,8 @@ class TaxComputationServiceTest {
     void testWorkStateWithNoReciprocity() {
         // NJ resident, $60k NJ + $40k NY, no reciprocity agreement
         // NY tax = $40k * 6% = $2,400
-        // NJ tax on $100k * 5% = $5,000, no credit
-        // Total = $2,400 + $5,000 = $7,400
+        // NJ tax on $60k * 5% = $3,000, no credit
+        // Total = $2,400 + $3,000 = $5,400
 
         TaxProfile profile = new TaxProfile(testUser, stateNJ, 2025, FilingStatus.SINGLE);
         profile.setDependentCount(0);
@@ -621,12 +656,12 @@ class TaxComputationServiceTest {
 
         var njDetail = result.states().stream()
                 .filter(s -> s.stateCode().equals("NJ")).findFirst().orElseThrow();
-        assertEquals(0, new BigDecimal("5000.00").compareTo(njDetail.stateTaxBeforeCredits()));
+        assertEquals(0, new BigDecimal("3000.00").compareTo(njDetail.stateTaxBeforeCredits()));
         assertEquals(0, BigDecimal.ZERO.compareTo(njDetail.reciprocityCredit()));
-        assertEquals(0, new BigDecimal("5000.00").compareTo(njDetail.stateTaxAfterCredits()));
+        assertEquals(0, new BigDecimal("3000.00").compareTo(njDetail.stateTaxAfterCredits()));
 
         assertEquals(0, result.reciprocityCredits().size());
-        assertEquals(0, new BigDecimal("7400.00").compareTo(result.totalStateTaxAfterCredits()));
+        assertEquals(0, new BigDecimal("5400.00").compareTo(result.totalStateTaxAfterCredits()));
     }
 
     @Test
@@ -658,7 +693,6 @@ class TaxComputationServiceTest {
                 new StateTaxBracket(stateNY, FilingStatus.SINGLE, 2025,
                         new BigDecimal("0"), new BigDecimal("999999999"), new BigDecimal("0.06"))
         ));
-
         when(stateTaxRuleRepo.findByStateAndYear("TX", 2025))
                 .thenReturn(Optional.of(new StateTaxRule(stateTX, 2025, BracketType.NONE, BigDecimal.ZERO)));
 

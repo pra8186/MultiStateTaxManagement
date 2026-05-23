@@ -10,11 +10,12 @@ import {
 } from 'lucide-react';
 
 import type { ComputeResult } from '@/api/computeApi';
-import { isHttpStatus } from '@/api/client';
+import { isHttpStatus, getUserFacingApiErrorMessage } from '@/api/client';
 import { PageContainer } from '@/components/PageContainer';
 import { PageSection } from '@/components/PageSection';
 import { useAuth } from '@/providers/AuthContext';
 import { useComputeData } from '@/hooks/useComputeData';
+import { useTaxOverviewData } from '@/hooks/useTaxOverviewData';
 import { usePriorYearHasWorkEntries } from '@/hooks/usePriorYearHasWorkEntries';
 import { useLatestTaxProfile } from '@/features/taxProfile/hooks/useLatestTaxProfile';
 import {
@@ -120,6 +121,15 @@ export function DashboardPage(props: DashboardPageProps = {}) {
     !!user && profileTaxYear === undefined && isLatestProfileLoading;
 
   const { data, isLoading, isError, error, refetch } = useComputeData(user?.userId, selectedYear);
+  const { data: taxOverview } = useTaxOverviewData(user?.userId, selectedYear);
+
+  const statesWorkedCount = useMemo(() => {
+    if (taxOverview?.summary.statesWorkedCount !== undefined) {
+      return taxOverview.summary.statesWorkedCount;
+    }
+    if (!data) return 0;
+    return data.states.filter((state) => state.daysWorked > 0).length;
+  }, [taxOverview, data]);
 
   const kpis = useMemo(() => {
     if (!data) return null;
@@ -184,7 +194,10 @@ export function DashboardPage(props: DashboardPageProps = {}) {
       <PageContainer className="flex flex-col gap-8">
         {header}
         <ErrorMessage
-          message={error?.message ?? 'Unable to fetch tax computation. Please try again.'}
+          message={getUserFacingApiErrorMessage(
+            error,
+            'Unable to fetch tax computation. Please try again.',
+          )}
           onRetry={() => {
             void refetch();
           }}
@@ -224,7 +237,7 @@ export function DashboardPage(props: DashboardPageProps = {}) {
         />
         <KpiCard
           label="States worked"
-          value={formatNumber(data.states.length)}
+          value={formatNumber(statesWorkedCount)}
           icon={<Map className="h-4 w-4" aria-hidden />}
         />
         <KpiCard

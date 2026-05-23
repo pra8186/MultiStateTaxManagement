@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
 import { createElement, type ReactNode } from 'react';
 import type { AxiosError } from 'axios';
 
@@ -10,11 +9,9 @@ vi.mock('@/api/authApi', () => ({
   registerUser: vi.fn(),
 }));
 
-vi.mock('react-hot-toast', () => ({
-  default: {
-    success: vi.fn(),
-    error: vi.fn(),
-  },
+vi.mock('@/lib/appToast', () => ({
+  showSuccessToast: vi.fn(),
+  showErrorToast: vi.fn(),
 }));
 
 const mockNavigate = vi.fn();
@@ -27,11 +24,12 @@ vi.mock('react-router-dom', async () => {
 });
 
 import { registerUser } from '@/api/authApi';
+import { showErrorToast, showSuccessToast } from '@/lib/appToast';
 import { useRegister } from './useRegister';
 
 const mockedRegisterUser = vi.mocked(registerUser);
-const mockedToastSuccess = vi.mocked(toast.success);
-const mockedToastError = vi.mocked(toast.error);
+const mockedToastSuccess = vi.mocked(showSuccessToast);
+const mockedToastError = vi.mocked(showErrorToast);
 
 function makeWrapper() {
   const queryClient = new QueryClient({

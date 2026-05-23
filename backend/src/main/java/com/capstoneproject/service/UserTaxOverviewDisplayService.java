@@ -98,7 +98,7 @@ public class UserTaxOverviewDisplayService {
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Invalid user id; expected a UUID: " + trimmed, ex);
         }
-        UserTaxOverviewResponse overview = loadUserTaxOverview(userId);
+        UserTaxOverviewResponse overview = loadUserTaxOverview(userId, LocalDate.now(clock).getYear());
         printUserTaxOverview(overview);
     }
 
@@ -112,14 +112,22 @@ public class UserTaxOverviewDisplayService {
      */
     @Transactional(readOnly = true)
     public ResponseEntity<UserTaxOverviewResponse> displayUserTaxOverview(UUID userId) {
-        return ResponseEntity.ok(loadUserTaxOverview(userId));
+        return displayUserTaxOverview(userId, null);
     }
 
-    private UserTaxOverviewResponse loadUserTaxOverview(UUID userId) {
+    /**
+     * Loads the overview for the given user and tax year. When {@code year} is null, uses the current calendar year.
+     */
+    @Transactional(readOnly = true)
+    public ResponseEntity<UserTaxOverviewResponse> displayUserTaxOverview(UUID userId, Integer year) {
+        int taxYear = year != null ? year : LocalDate.now(clock).getYear();
+        return ResponseEntity.ok(loadUserTaxOverview(userId, taxYear));
+    }
+
+    private UserTaxOverviewResponse loadUserTaxOverview(UUID userId, int taxYear) {
         if (userId == null) {
             throw new IllegalArgumentException("userId must not be null");
         }
-        int taxYear = LocalDate.now(clock).getYear();
         logger.info("Building tax overview for user {} taxYear {}", userId, taxYear);
 
         try {
@@ -152,6 +160,7 @@ public class UserTaxOverviewDisplayService {
                 new Tableformatter.Column<>("PRIMARY_STATE", 28, UserTaxOverviewSummaryRow::primaryState),
                 new Tableformatter.Column<>("FILING_STATUS", 16, UserTaxOverviewSummaryRow::filingStatus),
                 new Tableformatter.Column<>("WORK_STATES", 36, UserTaxOverviewSummaryRow::workStates),
+                new Tableformatter.Column<>("STATES_WORKED", 14, r -> Integer.toString(r.statesWorkedCount())),
                 new Tableformatter.Column<>("TAX_YEAR", 10, r -> Integer.toString(r.taxYear())));
         Tableformatter.print(List.of(row), cols);
     }
@@ -284,7 +293,8 @@ public class UserTaxOverviewDisplayService {
                 primary,
                 profile.getFilingStatus().name(),
                 workStatesLabel,
-                taxYear);
+                taxYear,
+                states.size());
     }
 
     private List<StateTaxRateThresholdRow> buildStateTaxRateThresholdRows(

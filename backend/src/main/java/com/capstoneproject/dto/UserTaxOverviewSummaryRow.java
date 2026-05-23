@@ -8,5 +8,6 @@ public record UserTaxOverviewSummaryRow(
         String primaryState,
         String filingStatus,
         String workStates,
-        int taxYear
+        int taxYear,
+        int statesWorkedCount
 ) {}

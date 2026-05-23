@@ -56,7 +56,7 @@ export function WorkLogLanding() {
       <div className="flex min-h-[60vh] items-center justify-center p-6">
         <div className="max-w-md rounded border border-border bg-bg-card p-8 text-center">
           <h1 className="text-xl font-semibold text-text-primary">Cannot open work log</h1>
-          <p className="mt-3 text-sm text-text-secondary">{errorMessage}</p>
+          <p className="app-error-text mt-3 text-sm">{errorMessage}</p>
           <Link
             className="link-brand mt-6 inline-block text-sm underline underline-offset-2"
             to="/login"

@@ -10,12 +10,28 @@ vi.mock('@/api/taxProfileApi', () => ({
   getLatestTaxProfile: vi.fn(),
   getStates: vi.fn(),
   createMyTaxProfile: vi.fn(),
+  checkEditProfileAllowed: vi.fn(),
 }));
+
+vi.mock('@/lib/appToast', () => ({
+  showErrorToast: vi.fn(),
+  showSuccessToast: vi.fn(),
+  showInfoToast: vi.fn(),
+}));
+
+const navigateMock = vi.fn();
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>();
+  return {
+    ...actual,
+    useNavigate: () => navigateMock,
+  };
+});
 
 vi.mock('@/providers/AuthContext', () => ({
   useAuth: () => ({
-    user: null,
-    isAuthenticated: false,
+    user: { userId: 'u-1', email: 'alice@example.com', firstName: 'Alice', lastName: 'Smith', role: 'USER' },
+    isAuthenticated: true,
     isLoading: false,
     login: vi.fn(),
     googleLogin: vi.fn(),
@@ -24,11 +40,14 @@ vi.mock('@/providers/AuthContext', () => ({
   }),
 }));
 
-import { getLatestTaxProfile, getStates } from '@/api/taxProfileApi';
+import { getLatestTaxProfile, getStates, checkEditProfileAllowed } from '@/api/taxProfileApi';
+import { showErrorToast } from '@/lib/appToast';
 import { TaxProfilePage } from './TaxProfilePage';
 
 const mockedGetLatest = vi.mocked(getLatestTaxProfile);
 const mockedGetStates = vi.mocked(getStates);
+const mockedCheckEdit = vi.mocked(checkEditProfileAllowed);
+const mockedShowErrorToast = vi.mocked(showErrorToast);
 
 function renderPage(ui: ReactNode) {
   const queryClient = new QueryClient({
@@ -54,9 +73,13 @@ function makeAxiosError(status: number): AxiosError {
 }
 
 beforeEach(() => {
+  navigateMock.mockReset();
   mockedGetLatest.mockReset();
   mockedGetStates.mockReset();
+  mockedCheckEdit.mockReset();
+  mockedShowErrorToast.mockReset();
   mockedGetStates.mockResolvedValue([{ stateCode: 'CA', stateName: 'California' }]);
+  mockedCheckEdit.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -88,6 +111,7 @@ describe('TaxProfilePage', () => {
     renderPage(<TaxProfilePage />);
     expect(await screen.findByText('Alice Smith')).toBeInTheDocument();
     expect(screen.getByText('California')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /edit profile/i })).toBeInTheDocument();
   });
 
   it('rendersForm_whenProfileIs404', async () => {
@@ -121,5 +145,59 @@ describe('TaxProfilePage', () => {
     await user.click(screen.getByRole('button', { name: /retry/i }));
 
     expect(await screen.findByText('Bob Jones')).toBeInTheDocument();
+  });
+
+  it('editProfile_whenWindowIsLive_navigatesToUpdatePage', async () => {
+    mockedGetLatest.mockResolvedValue({
+      message: '',
+      userId: 'u-1',
+      firstName: 'Alice',
+      lastName: 'Smith',
+      email: 'alice@example.com',
+      profileId: 'p-1',
+      homeStateCode: 'CA',
+      homeStateName: 'California',
+      taxYear: 2026,
+      filingStatus: 'SINGLE',
+      dependentCount: 0,
+    });
+
+    renderPage(<TaxProfilePage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /edit profile/i }));
+
+    await vi.waitFor(() => {
+      expect(mockedCheckEdit).toHaveBeenCalledWith('u-1');
+      expect(navigateMock).toHaveBeenCalledWith('/tax-profile/update');
+    });
+  });
+
+  it('editProfile_whenWindowNotLive_showsErrorToast', async () => {
+    mockedGetLatest.mockResolvedValue({
+      message: '',
+      userId: 'u-1',
+      firstName: 'Alice',
+      lastName: 'Smith',
+      email: 'alice@example.com',
+      profileId: 'p-1',
+      homeStateCode: 'CA',
+      homeStateName: 'California',
+      taxYear: 2026,
+      filingStatus: 'SINGLE',
+      dependentCount: 0,
+    });
+    const err = makeAxiosError(400);
+    // @ts-expect-error partial AxiosResponse is fine for test
+    err.response = { status: 400, data: { message: 'Update duration is not live yet.' } };
+    mockedCheckEdit.mockRejectedValue(err);
+
+    renderPage(<TaxProfilePage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /edit profile/i }));
+
+    await vi.waitFor(() => {
+      expect(mockedShowErrorToast).toHaveBeenCalledWith('Update duration is not live yet.');
+    });
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 });

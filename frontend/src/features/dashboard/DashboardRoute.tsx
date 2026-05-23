@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
 import { getLatestTaxProfile } from '@/api/taxProfileApi';
-import { getApiErrorMessage } from '@/api/client';
+import { getUserFacingApiErrorMessage } from '@/api/client';
 import { getMe } from '@/api/authApi';
 import { LoadingSkeleton } from '@/features/dashboard/components/LoadingSkeleton';
 import { sessionValidationMessage } from '@/features/workLog/authSessionMessages';
@@ -89,8 +89,10 @@ export function DashboardRoute() {
           }
           setGate({
             status: 'load_error',
-            message:
-              getApiErrorMessage(e) ?? 'Unable to load your tax profile. Please try again.',
+            message: getUserFacingApiErrorMessage(
+              e,
+              'Unable to load your tax profile. Please try again.',
+            ),
           });
         }
       } catch (e: unknown) {

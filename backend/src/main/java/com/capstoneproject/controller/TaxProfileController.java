@@ -20,8 +20,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Comparator;
@@ -96,6 +98,22 @@ public class TaxProfileController {
         log.info("Tax profile created for userId={} profileId={}", userId, profile.getProfileId());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(taxProfileService.toResponse(profile, "Tax profile created"));
+    }
+
+    @GetMapping("/edit_profile")
+    public ResponseEntity<Void> editProfile(@RequestParam("userId") UUID userId) {
+        taxProfileService.assertEditProfileAllowed(userId);
+        return ResponseEntity.ok().build();
+    }
+
+    @PutMapping("/update_profile")
+    public ResponseEntity<TaxProfileResponse> updateProfile(
+            @Valid @RequestBody CreateMyTaxProfileRequest request) {
+        TaxProfile profile = taxProfileService.updateProfileForCurrentUser(request);
+        log.info("Tax profile updated for userId={} profileId={} taxYear={}",
+                profile.getUser().getUserId(), profile.getProfileId(), profile.getTaxYear());
+        return ResponseEntity.ok(
+                taxProfileService.toResponse(profile, "Tax profile saved"));
     }
 
     private UUID currentUserId() {

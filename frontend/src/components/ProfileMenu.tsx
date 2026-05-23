@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import toast from 'react-hot-toast';
+import { showErrorToast } from '@/lib/appToast';
 import { useAuth } from '@/providers/AuthContext';
 
 export function ProfileMenu() {
@@ -28,7 +28,7 @@ export function ProfileMenu() {
       await logout();
       navigate('/login', { replace: true });
     } catch {
-      toast.error('Logout failed');
+      showErrorToast('Logout failed');
     }
   };
 

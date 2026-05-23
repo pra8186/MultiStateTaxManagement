@@ -1,7 +1,6 @@
 import { useMutation, type UseMutationResult } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import toast from 'react-hot-toast';
 
 import {
   registerUser,
@@ -9,6 +8,12 @@ import {
   type RegisterResponse,
   type ApiErrorResponse,
 } from '@/api/authApi';
+import {
+  BACKEND_SERVER_TIMEOUT_MESSAGE,
+  getUserFacingApiErrorMessage,
+  isBackendUnavailableError,
+} from '@/api/client';
+import { showErrorToast, showSuccessToast } from '@/lib/appToast';
 
 export type RegisterError = {
   status: number;
@@ -17,18 +22,28 @@ export type RegisterError = {
 };
 
 function toRegisterError(err: unknown): RegisterError {
-  if (axios.isAxiosError(err) && err.response?.data) {
-    const body = err.response.data as ApiErrorResponse;
-    const status = err.response.status;
+  if (isBackendUnavailableError(err)) {
     return {
-      status,
-      message: body.message ?? 'Something went wrong',
-      isDuplicateEmail: status === 409,
+      status: 0,
+      message: BACKEND_SERVER_TIMEOUT_MESSAGE,
+      isDuplicateEmail: false,
     };
+  }
+  if (axios.isAxiosError(err) && err.response?.data) {
+    const data = err.response.data;
+    if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
+      const body = data as ApiErrorResponse;
+      const status = err.response.status;
+      return {
+        status,
+        message: body.message ?? 'Something went wrong',
+        isDuplicateEmail: status === 409,
+      };
+    }
   }
   return {
     status: 0,
-    message: 'Network error. Please check your connection and try again.',
+    message: getUserFacingApiErrorMessage(err),
     isDuplicateEmail: false,
   };
 }
@@ -45,14 +60,16 @@ export function useRegister(): UseMutationResult<RegisterResponse, RegisterError
       }
     },
     onError: (err) => {
-      // Field-specific errors (duplicate email, 400 validation) are surfaced
-      // inline by the form. Only toast for non-field-specific failures.
-      if (!err.isDuplicateEmail && err.status !== 400) {
-        toast.error(err.message);
+      if (err.isDuplicateEmail || err.status === 400) {
+        return;
       }
+      if (err.message === BACKEND_SERVER_TIMEOUT_MESSAGE) {
+        return;
+      }
+      showErrorToast(err.message);
     },
     onSuccess: (data) => {
-      toast.success('Account created. Check your email to verify it.');
+      showSuccessToast('Account created. Check your email to verify it.');
       navigate('/check-your-email', { state: { email: data.email } });
     },
   });
