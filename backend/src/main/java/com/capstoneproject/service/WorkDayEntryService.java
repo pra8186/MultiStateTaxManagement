@@ -4,12 +4,15 @@ import com.capstoneproject.dto.CreateWorkDayEntryRequest;
 import com.capstoneproject.dto.ValidationResponse;
 import com.capstoneproject.dto.WorkDayEntryResponse;
 import com.capstoneproject.entity.State;
+import com.capstoneproject.entity.StateTaxRule;
 import com.capstoneproject.entity.TaxProfile;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.entity.WorkDayEntry;
 import com.capstoneproject.entity.WorkType;
 import com.capstoneproject.exception.ValidationException;
+import com.capstoneproject.kafka.NotificationProducer;
 import com.capstoneproject.repository.StateRepository;
+import com.capstoneproject.repository.StateTaxRuleRepository;
 import com.capstoneproject.repository.TaxProfileRepositoryV1;
 import com.capstoneproject.repository.UserRepository;
 import com.capstoneproject.repository.WorkDayEntryRepositoryV1;
@@ -45,6 +48,8 @@ public class WorkDayEntryService {
     private final StateRepository stateRepository;
     private final UserRepository userRepository;
     private final TaxProfileService taxProfileService;
+    private final StateTaxRuleRepository stateTaxRuleRepository;
+    private final NotificationProducer notificationProducer;
     private final Clock clock;
 
     public WorkDayEntryService(WorkDayEntryRepositoryV1 workDayEntryRepository,
@@ -52,12 +57,16 @@ public class WorkDayEntryService {
                                StateRepository stateRepository,
                                UserRepository userRepository,
                                TaxProfileService taxProfileService,
+                               StateTaxRuleRepository stateTaxRuleRepository,
+                               NotificationProducer notificationProducer,
                                ObjectProvider<Clock> clockProvider) {
         this.workDayEntryRepository = workDayEntryRepository;
         this.taxProfileRepository = taxProfileRepository;
         this.stateRepository = stateRepository;
         this.userRepository = userRepository;
         this.taxProfileService = taxProfileService;
+        this.stateTaxRuleRepository = stateTaxRuleRepository;
+        this.notificationProducer = notificationProducer;
         Objects.requireNonNull(clockProvider, "clockProvider must not be null");
         this.clock = clockProvider.getIfAvailable(() -> Clock.systemDefaultZone());
     }
@@ -102,8 +111,11 @@ public class WorkDayEntryService {
         if (range.start.getYear() == range.end.getYear()) {
             saveSingleEntry(user, state, range.start, range.end,
                     request.getIncome(), workType, /*isCrossYearSecondHalf*/ false);
+            checkAndNotifyThresholdCrossing(userId, user, state, range.end.getYear());
         } else {
             saveCrossYearEntry(user, state, range, request.getIncome(), workType);
+            checkAndNotifyThresholdCrossing(userId, user, state, range.start.getYear());
+            checkAndNotifyThresholdCrossing(userId, user, state, range.end.getYear());
         }
 
         log.info("Work day entry created successfully for user: {}", userId);
@@ -175,6 +187,50 @@ public class WorkDayEntryService {
         }
 
         return taxProfileService.getOrCarryForward(user, targetYear);
+    }
+
+    private void checkAndNotifyThresholdCrossing(UUID userId, User user, State state, int taxYear) {
+        StateTaxRule rule = stateTaxRuleRepository
+                .findByStateAndYear(state.getStateCode(), taxYear)
+                .orElse(null);
+
+        if (rule == null || rule.getFilingThresholdDays() == null) {
+            return;
+        }
+
+        int threshold = rule.getFilingThresholdDays();
+
+        TaxProfile profile = taxProfileRepository.findByUserAndTaxYear(user, taxYear)
+                .orElse(null);
+
+        if (profile == null) {
+            return;
+        }
+
+        List<WorkDayEntry> allEntries = workDayEntryRepository
+                .findByTaxProfileAndState(profile, state);
+
+        // total days after the new entry was saved
+        long totalDaysNow = allEntries.stream()
+                .mapToLong(e -> ChronoUnit.DAYS.between(e.getStartDate(), e.getEndDate()) + 1)
+                .sum();
+
+        // total days before the new entry — subtract the last saved entry
+        WorkDayEntry lastEntry = allEntries.get(allEntries.size() - 1);
+        long lastEntryDays = ChronoUnit.DAYS.between(lastEntry.getStartDate(), lastEntry.getEndDate()) + 1;
+        long totalDaysBefore = totalDaysNow - lastEntryDays;
+
+        boolean crossedNow = totalDaysBefore < threshold && totalDaysNow >= threshold;
+
+        if (crossedNow) {
+            notificationProducer.send(
+                    userId,
+                    "WORKDAY_THRESHOLD_CROSSED",
+                    "You have worked " + totalDaysNow + " days in " + state.getStateName()
+                    + " for tax year " + taxYear + ", crossing the " + threshold
+                    + "-day filing threshold. Tax filing is now required for this state."
+            );
+        }
     }
 
     private void checkOverlapForExistingProfile(User user, int year,

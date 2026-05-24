@@ -56,6 +56,12 @@ dependencies {
     implementation 'org.hibernate.validator:hibernate-validator:8.0.1.Final'
     implementation 'org.glassfish.expressly:expressly:5.0.0'
 
+    // Redis — notification storage
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
+    // Kafka — notification event transport
+    implementation 'org.springframework.kafka:spring-kafka'
+
     // Test
     testImplementation 'com.h2database:h2:2.2.224'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'

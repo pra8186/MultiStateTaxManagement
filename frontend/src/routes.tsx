@@ -25,9 +25,21 @@ const WorkLogEntryRoute = lazy(() =>
   import('@/features/workLog/WorkLogEntryRoute').then((m) => ({ default: m.WorkLogEntryRoute })),
 );
 
+const NotificationsRoute = lazy(() =>
+  import('@/features/notifications/NotificationsRoute').then((m) => ({
+    default: m.NotificationsRoute,
+  })),
+);
+
 const workLogEntryRouteElement = (
   <Suspense fallback={<DebouncedButterflyFallback seed={2} />}>
     <WorkLogEntryRoute />
+  </Suspense>
+);
+
+const notificationsRouteElement = (
+  <Suspense fallback={<DebouncedButterflyFallback seed={3} />}>
+    <NotificationsRoute />
   </Suspense>
 );
 
@@ -63,7 +75,7 @@ export const router = createBrowserRouter([
           { path: 'work-day-entry', element: <WorkLogLanding /> },
           { path: 'work-day-entry/:userId', element: workLogEntryRouteElement },
           { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
-          { path: 'alerts', element: <ComingSoonPage feature="Alerts & Notifications" /> },
+          { path: 'notifications', element: notificationsRouteElement },
         ],
       },
     ],

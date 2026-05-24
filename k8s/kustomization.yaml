@@ -19,6 +19,8 @@ secretGenerator:
 resources:
   - namespace.yaml
   - postgres.yaml
+  - redis.yaml
+  - kafka.yaml
   - backend.yaml
   - frontend.yaml
   - hpa.yaml

@@ -9,11 +9,15 @@ import {
   X,
 } from 'lucide-react';
 
+import { useAuth } from '@/providers/AuthContext';
+import { useNotifications } from '@/hooks/useNotifications';
+
 interface NavItem {
   to: string;
   label: string;
   icon: ReactNode;
   matchPrefix?: boolean;
+  requiresTaxProfile?: boolean;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
@@ -22,11 +26,13 @@ const NAV_ITEMS: readonly NavItem[] = [
     label: 'Dashboard',
     icon: <LayoutDashboard className="h-4 w-4" aria-hidden />,
     matchPrefix: true,
+    requiresTaxProfile: true,
   },
   {
     to: '/work-day-entry',
     label: 'Work Day Entry',
     icon: <CalendarDays className="h-4 w-4" aria-hidden />,
+    requiresTaxProfile: true,
   },
   {
     to: '/reports',
@@ -34,9 +40,10 @@ const NAV_ITEMS: readonly NavItem[] = [
     icon: <FileBarChart className="h-4 w-4" aria-hidden />,
   },
   {
-    to: '/alerts',
-    label: 'Alerts & Notifications',
+    to: '/notifications',
+    label: 'Notifications',
     icon: <Bell className="h-4 w-4" aria-hidden />,
+    requiresTaxProfile: true,
   },
 ];
 
@@ -48,8 +55,15 @@ function linkClass(isActive: boolean): string {
     : `${base} text-on-dark-muted hover:bg-white/8 hover:text-on-dark`;
 }
 
+function disabledLinkClass(): string {
+  return 'group flex cursor-not-allowed items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-on-dark-muted/50';
+}
+
 export function SideNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user } = useAuth();
+  const { unreadCount } = useNotifications();
+  const hasTaxProfile = user?.hasTaxProfile ?? false;
 
   return (
     <>
@@ -84,30 +98,55 @@ export function SideNav() {
           </span>
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 px-3 py-4">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={!item.matchPrefix}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => linkClass(isActive)}
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={
-                      isActive
-                        ? 'text-on-dark'
-                        : 'text-on-dark-muted transition-colors group-hover:text-on-dark'
-                    }
-                  >
-                    {item.icon}
-                  </span>
+          {NAV_ITEMS.map((item) => {
+            const isDisabled = item.requiresTaxProfile === true && !hasTaxProfile;
+            const showUnreadDot = item.to === '/notifications' && unreadCount > 0;
+
+            if (isDisabled) {
+              return (
+                <div
+                  key={item.to}
+                  className={disabledLinkClass()}
+                  aria-disabled="true"
+                  title="Complete your tax profile to access this"
+                >
+                  <span className="text-on-dark-muted/50">{item.icon}</span>
                   {item.label}
-                </>
-              )}
-            </NavLink>
-          ))}
+                </div>
+              );
+            }
+
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={!item.matchPrefix}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => linkClass(isActive)}
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={
+                        isActive
+                          ? 'text-on-dark'
+                          : 'text-on-dark-muted transition-colors group-hover:text-on-dark'
+                      }
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="flex-1">{item.label}</span>
+                    {showUnreadDot ? (
+                      <span
+                        className="h-2 w-2 rounded-full bg-accent"
+                        aria-label={`${unreadCount} unread`}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
         <div className="border-t border-white/10 px-5 py-4">
           <p className="text-[11px] leading-relaxed text-on-dark-muted">

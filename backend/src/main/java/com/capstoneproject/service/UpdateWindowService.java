@@ -6,6 +6,7 @@ import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.AuthFailedException;
 import com.capstoneproject.exception.DataNotFoundException;
 import com.capstoneproject.exception.ValidationException;
+import com.capstoneproject.kafka.NotificationProducer;
 import com.capstoneproject.repository.UpdateWindowRepository;
 import com.capstoneproject.repository.UserRepository;
 import org.springframework.security.core.Authentication;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -27,11 +29,14 @@ public class UpdateWindowService {
 
     private final UpdateWindowRepository updateWindowRepository;
     private final UserRepository userRepository;
+    private final NotificationProducer notificationProducer;
 
     public UpdateWindowService(UpdateWindowRepository updateWindowRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               NotificationProducer notificationProducer) {
         this.updateWindowRepository = updateWindowRepository;
         this.userRepository = userRepository;
+        this.notificationProducer = notificationProducer;
     }
 
     @Transactional
@@ -44,6 +49,7 @@ public class UpdateWindowService {
         window.setStartDate(startDate);
         window.setEndDate(resolvedEndDate);
         updateWindowRepository.save(window);
+        notifyAllUsers(startDate, resolvedEndDate);
 
         return new UpdateWindowResponse(startDate, resolvedEndDate);
     }
@@ -113,6 +119,18 @@ public class UpdateWindowService {
         if (daySpan < MIN_WINDOW_DAYS) {
             throw new ValidationException(
                     "The update window cannot span less than " + MIN_WINDOW_DAYS + " days.");
+        }
+    }
+
+    private void notifyAllUsers(LocalDate startDate, LocalDate endDate) {
+        int nextYear = LocalDate.now().getYear() + 1;
+        String message = "The profile edit window for tax year " + nextYear
+                + " is now scheduled from " + startDate + " to " + endDate + "."
+                + " Use this window to review and update your tax profile."
+                + " Any changes made will be used for your " + nextYear + " tax filing.";
+        List<User> allUsers = userRepository.findAllByOrderByUserIdAsc();
+        for (User user : allUsers) {
+            notificationProducer.send(user.getUserId(), "EDIT_WINDOW_UPDATED", message);
         }
     }
 
