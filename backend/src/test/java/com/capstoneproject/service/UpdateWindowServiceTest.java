@@ -4,6 +4,7 @@ import com.capstoneproject.entity.UpdateWindow;
 import com.capstoneproject.entity.User;
 import com.capstoneproject.exception.AuthFailedException;
 import com.capstoneproject.exception.ValidationException;
+import com.capstoneproject.kafka.NotificationProducer;
 import com.capstoneproject.repository.UpdateWindowRepository;
 import com.capstoneproject.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +38,9 @@ class UpdateWindowServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private NotificationProducer notificationProducer;
+
     private UpdateWindow updateWindow;
     private UpdateWindowService service;
     private UUID adminUserId;
@@ -47,7 +51,7 @@ class UpdateWindowServiceTest {
         updateWindow = new UpdateWindow(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 31));
         lenient().when(updateWindowRepository.findFirstByOrderByUpdateWindowIdAsc())
                 .thenReturn(Optional.of(updateWindow));
-        service = new UpdateWindowService(updateWindowRepository, userRepository);
+        service = new UpdateWindowService(updateWindowRepository, userRepository, notificationProducer);
         adminUserId = UUID.randomUUID();
         regularUserId = UUID.randomUUID();
     }

@@ -213,6 +213,29 @@ class TaxSimulationServiceTest {
     }
 
     @Test
+    void simulate_nullFilingThresholdAppliesTaxForOneWorkDay() {
+        TaxProfile profile = new TaxProfile(testUser, stateVA, taxYear, FilingStatus.SINGLE);
+        StateTaxRule vaRule = new StateTaxRule(stateVA, taxYear, BracketType.MARGINAL, BigDecimal.ZERO);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
+        when(taxProfileRepoV1.findByUserAndTaxYear(testUser, taxYear)).thenReturn(Optional.of(profile));
+        when(stateRepository.findById("VA")).thenReturn(Optional.of(stateVA));
+        when(federalBracketRepo.findByYearAndStatus(taxYear, FilingStatus.SINGLE)).thenReturn(flatFederalTenPercent());
+        when(stateTaxRuleRepo.findByStateAndYear("VA", taxYear)).thenReturn(Optional.of(vaRule));
+        when(stateBracketRepo.findByStateYearAndStatus("VA", taxYear, FilingStatus.SINGLE)).thenReturn(List.of(
+                new StateTaxBracket(stateVA, FilingStatus.SINGLE, taxYear,
+                        new BigDecimal("0"), new BigDecimal("999999999"), new BigDecimal("0.05"))
+        ));
+        when(deductionRepo.findByStateYearAndStatus("VA", taxYear, FilingStatus.SINGLE))
+                .thenReturn(Optional.empty());
+
+        TaxSimulationResult result = simulationService.simulate(
+                userId, "VA", new BigDecimal("10000.00"), "ONSITE", 1);
+
+        assertTrue(result.workingStateTaxDeducted().compareTo(BigDecimal.ZERO) > 0);
+    }
+
+    @Test
     void simulate_residentStateBelowFilingThreshold_paysNoStateTax() {
         TaxProfile profile = new TaxProfile(testUser, stateVA, taxYear, FilingStatus.SINGLE);
         StateTaxRule vaRule = new StateTaxRule(stateVA, taxYear, BracketType.FLAT, BigDecimal.ZERO);

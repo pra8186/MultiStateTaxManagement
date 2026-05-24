@@ -10,6 +10,7 @@ import type { NotificationDto, NotificationType } from '@/api/notificationsApi';
 const TYPE_LABEL: Record<NotificationType, string> = {
   EDIT_WINDOW_UPDATED: 'Edit Window',
   WORKDAY_THRESHOLD_CROSSED: 'Threshold',
+  Report: 'Report',
 };
 
 export function NotificationsPage() {

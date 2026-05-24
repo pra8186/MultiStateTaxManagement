@@ -5,7 +5,7 @@ import { RootLayout } from '@/layouts/RootLayout';
 import { AppShell } from '@/layouts/AppShell';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { DebouncedButterflyFallback } from '@/components/DebouncedButterflyFallback';
-import { ComingSoonPage } from '@/features/comingSoon/ComingSoonPage';
+import { ReportsRoute } from '@/features/reports/ReportsRoute';
 import { DashboardLanding } from '@/features/dashboard/DashboardLanding';
 import { LoginPage } from '@/pages/LoginPage';
 import { SignupPage } from '@/features/auth/pages/SignupPage';
@@ -74,7 +74,7 @@ export const router = createBrowserRouter([
           { path: 'tax-profile/update', element: <UpdateTaxProfilePage /> },
           { path: 'work-day-entry', element: <WorkLogLanding /> },
           { path: 'work-day-entry/:userId', element: workLogEntryRouteElement },
-          { path: 'reports', element: <ComingSoonPage feature="Reports" /> },
+          { path: 'reports', element: <ReportsRoute /> },
           { path: 'notifications', element: notificationsRouteElement },
         ],
       },

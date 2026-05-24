@@ -38,6 +38,7 @@ const NAV_ITEMS: readonly NavItem[] = [
     to: '/reports',
     label: 'Reports',
     icon: <FileBarChart className="h-4 w-4" aria-hidden />,
+    requiresTaxProfile: true,
   },
   {
     to: '/notifications',

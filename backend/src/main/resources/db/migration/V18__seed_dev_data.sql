@@ -321,13 +321,14 @@ ON CONFLICT (state1_code, state2_code) DO NOTHING;
 INSERT INTO users (user_id, email, password_hash, first_name, last_name, ssn_encrypted)
 VALUES
     ('00000000-0000-4000-8000-000000000001'::uuid,
-     'alice.demo@example.com', 'hash_alice', 'Alice', 'Demo', 'enc_ssn_alice_001'),
+     'alice.demo@example.com', '$2a$10$DLKYvso3nC18dd0B.osAkuF11v7wEU7dKCKqGIvSHnQaqyH5iscPG', 'Alice', 'Demo', 'enc_ssn_alice_001'),
     ('00000000-0000-4000-8000-000000000002'::uuid,
      'bob.demo@example.com',   'hash_bob',   'Bob',   'Demo', 'enc_ssn_bob_002'),
      ('00000000-0000-4000-8000-000000000099'::uuid,
      'admin@intuit.com','$2a$10$DLKYvso3nC18dd0B.osAkuF11v7wEU7dKCKqGIvSHnQaqyH5iscPG','Admin','User','enc_ssn_admin_001')
 ON CONFLICT (user_id) DO NOTHING;
 
+-- the hash $2a$10$DLKYvso3nC18dd0B.osAkuF11v7wEU7dKCKqGIvSHnQaqyH5iscPG' ==> represents the passwoord sharmaPrakhar
 
 
 INSERT INTO user_relationships (relationship_id, user_id, partner_id) VALUES
@@ -340,17 +341,17 @@ INSERT INTO user_relationships (relationship_id, user_id, partner_id) VALUES
 ON CONFLICT (relationship_id) DO NOTHING;
 INSERT INTO tax_profiles (profile_id, user_id, home_state_code, tax_year, dependent_count, filing_status) VALUES
                                                                                                               ('00000000-0000-4000-8000-000000000021'::uuid,
-                                                                                                               '00000000-0000-4000-8000-000000000001'::uuid, 'CA', 2026, 0, 'SINGLE'),
+                                                                                                               '00000000-0000-4000-8000-000000000001'::uuid, 'CA', 2025, 0, 'SINGLE'),
                                                                                                               ('00000000-0000-4000-8000-000000000022'::uuid,
                                                                                                                '00000000-0000-4000-8000-000000000002'::uuid, 'NY', 2026, 1, 'MFJ')
 ON CONFLICT (profile_id) DO NOTHING;
 INSERT INTO work_day_entries (entry_id, profile_id, state_code, start_date, end_date, income, work_type) VALUES
                                                                                                              ('00000000-0000-4000-8000-000000000031'::uuid,
                                                                                                               '00000000-0000-4000-8000-000000000021'::uuid, 'CA',
-                                                                                                              DATE '2026-01-15', DATE '2026-03-31', 50000.00, 'REMOTE'),
+                                                                                                              DATE '2025-01-15', DATE '2025-03-31', 50000.00, 'REMOTE'),
                                                                                                              ('00000000-0000-4000-8000-000000000032'::uuid,
                                                                                                               '00000000-0000-4000-8000-000000000021'::uuid, 'NY',
-                                                                                                              DATE '2026-06-01', DATE '2026-08-31', 12000.50, 'ONSITE'),
+                                                                                                              DATE '2025-06-01', DATE '2025-08-31', 12000.50, 'ONSITE'),
                                                                                                              ('00000000-0000-4000-8000-000000000033'::uuid,
                                                                                                               '00000000-0000-4000-8000-000000000022'::uuid, 'NY',
                                                                                                               DATE '2026-02-01', DATE '2026-11-30', 80000.00, 'ONSITE')

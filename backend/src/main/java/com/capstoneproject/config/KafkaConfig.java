@@ -16,4 +16,13 @@ public class KafkaConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic reportJobTopic() {
+        return TopicBuilder
+                .name("tax-report-jobs")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 }

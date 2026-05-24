@@ -2,6 +2,7 @@ package com.capstoneproject.controller;
 
 import com.capstoneproject.dto.FederalTaxDetail;
 import com.capstoneproject.dto.TaxComputationResult;
+import com.capstoneproject.dto.TaxReportResult;
 import com.capstoneproject.dto.TaxSimulationResult;
 import com.capstoneproject.exception.DataNotFoundException;
 import com.capstoneproject.exception.TaxComputationException;
@@ -9,6 +10,8 @@ import com.capstoneproject.exception.TaxProfileNotFoundException;
 import com.capstoneproject.exception.ValidationException;
 import com.capstoneproject.filter.JwtAuthenticationFilter;
 import com.capstoneproject.service.TaxComputationService;
+import com.capstoneproject.service.TaxReportDownloadService;
+import com.capstoneproject.service.TaxReportService;
 import com.capstoneproject.service.TaxSimulationService;
 import com.capstoneproject.util.JwtUtil;
 import org.junit.jupiter.api.Test;
@@ -19,9 +22,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.UUID;
 
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,6 +44,12 @@ class TaxComputationControllerTest {
 
     @MockitoBean
     private TaxSimulationService simulationService;
+
+    @MockitoBean
+    private TaxReportService reportService;
+
+    @MockitoBean
+    private TaxReportDownloadService reportDownloadService;
 
     @MockitoBean
     private JwtUtil jwtUtil;
@@ -186,6 +197,76 @@ class TaxComputationControllerTest {
                         .param("income", "50000.00")
                         .param("workType", "ONSITE")
                         .param("workDays", "200"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testTaxReportReturns200WithValidResult() throws Exception {
+        LocalDate start = LocalDate.of(2025, 1, 1);
+        LocalDate end = LocalDate.of(2025, 6, 30);
+        TaxReportResult result = new TaxReportResult(
+                start, end, Collections.emptyList(),
+                new BigDecimal("50000.00"), new BigDecimal("8000.00"), new BigDecimal("42000.00"),
+                Collections.emptyList());
+
+        when(reportService.generateReport(start, end)).thenReturn(result);
+
+        mockMvc.perform(get("/api/v1/report")
+                        .param("start_date", start.toString())
+                        .param("end_date", end.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalIncome").value(50000.00))
+                .andExpect(jsonPath("$.totalTaxDeducted").value(8000.00))
+                .andExpect(jsonPath("$.netIncomeAfterTax").value(42000.00));
+    }
+
+    @Test
+    void testTaxReportReturns404WhenProfileNotFound() throws Exception {
+        when(reportService.generateReport(null, null))
+                .thenThrow(new TaxProfileNotFoundException("No tax profile found for tax year 2025."));
+
+        mockMvc.perform(get("/api/v1/report"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testTaxReportReturns404WhenNoWorkEntries() throws Exception {
+        when(reportService.generateReport(null, null))
+                .thenThrow(new DataNotFoundException("No work day entries found"));
+
+        mockMvc.perform(get("/api/v1/report"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testTaxReportReturns400WhenDateRangeInvalid() throws Exception {
+        when(reportService.generateReport(
+                LocalDate.of(2025, 12, 31), LocalDate.of(2025, 1, 1)))
+                .thenThrow(new ValidationException("start_date must be on or before end_date."));
+
+        mockMvc.perform(get("/api/v1/report")
+                        .param("start_date", "2025-12-31")
+                        .param("end_date", "2025-01-01"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testDownloadTaxReportReturns202WhenAccepted() throws Exception {
+        LocalDate start = LocalDate.of(2025, 1, 1);
+        LocalDate end = LocalDate.of(2025, 6, 30);
+
+        mockMvc.perform(get("/api/v1/download")
+                        .param("start_date", start.toString())
+                        .param("end_date", end.toString()))
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
+    void testDownloadTaxReportReturns404WhenProfileNotFound() throws Exception {
+        doThrow(new TaxProfileNotFoundException("No tax profile found for tax year 2025."))
+                .when(reportDownloadService).requestReportDownload(null, null);
+
+        mockMvc.perform(get("/api/v1/download"))
                 .andExpect(status().isNotFound());
     }
 }

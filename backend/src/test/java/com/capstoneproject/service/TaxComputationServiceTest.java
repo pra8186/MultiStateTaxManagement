@@ -42,6 +42,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -323,6 +324,33 @@ class TaxComputationServiceTest {
         assertEquals("VA", result.states().get(0).stateCode());
         assertTrue(result.states().get(0).belowThreshold());
         assertEquals(0, BigDecimal.ZERO.compareTo(result.states().get(0).stateTaxBeforeCredits()));
+    }
+
+    @Test
+    void testComputeTaxNullFilingThresholdAppliesTaxForOneDayWorked() {
+        TaxProfile profile = new TaxProfile(testUser, stateVA, 2025, FilingStatus.SINGLE);
+        WorkDayEntry entry = new WorkDayEntry(profile, stateVA,
+                LocalDate.of(2025, 6, 1), LocalDate.of(2025, 6, 1),
+                new BigDecimal("10000"), WorkType.ONSITE);
+
+        StateTaxRule rule = new StateTaxRule(stateVA, 2025, BracketType.MARGINAL, BigDecimal.ZERO);
+
+        when(taxProfileRepo.findByProfileId(profileId)).thenReturn(Optional.of(profile));
+        when(workDayEntryRepo.findByTaxProfileId(profileId)).thenReturn(List.of(entry));
+        when(federalBracketRepo.findByYearAndStatus(2025, FilingStatus.SINGLE)).thenReturn(simpleFederalBrackets());
+        when(stateTaxRuleRepo.findByStateAndYear("VA", 2025)).thenReturn(Optional.of(rule));
+        when(stateBracketRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE)).thenReturn(List.of(
+                new StateTaxBracket(stateVA, FilingStatus.SINGLE, 2025,
+                        new BigDecimal("0"), new BigDecimal("999999999"), new BigDecimal("0.05"))
+        ));
+        when(deductionRepo.findByStateYearAndStatus("VA", 2025, FilingStatus.SINGLE))
+                .thenReturn(Optional.empty());
+
+        TaxComputationResult result = service.computeTax(profileId);
+
+        assertEquals(1, result.states().size());
+        assertFalse(result.states().get(0).belowThreshold());
+        assertTrue(result.states().get(0).stateTaxBeforeCredits().compareTo(BigDecimal.ZERO) > 0);
     }
 
     @Test

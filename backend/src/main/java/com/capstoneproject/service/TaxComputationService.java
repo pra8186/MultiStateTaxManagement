@@ -139,10 +139,41 @@ public class TaxComputationService {
         // Timer.record wraps the entire method body. The duration is published to
         // /actuator/prometheus as statetrack_tax_compute_duration_seconds and then
         // shipped to AMP by the ADOT sidecar for p95/p99 latency dashboards.
-        return computeTimer.record(() -> computeTaxInternal(profileId));
+        return computeTimer.record(() -> {
+            List<WorkDayEntry> allEntries = workDayEntryRepo.findByTaxProfileId(profileId);
+            return computeTaxInternalWithMetrics(profileId, allEntries);
+        });
     }
 
-    private TaxComputationResult computeTaxInternal(UUID profileId) {
+    /**
+     * Computes tax for a profile using a pre-scoped set of work day entries (e.g. a
+     * date-range slice). Does not record compute endpoint metrics.
+     */
+    @Transactional(readOnly = true)
+    public TaxComputationResult computeFromWorkDayEntries(UUID profileId, List<WorkDayEntry> entries) {
+        if (entries == null || entries.isEmpty()) {
+            throw new DataNotFoundException(
+                    "No work day entries in the selected date range.");
+        }
+        return computeTaxInternal(profileId, entries);
+    }
+
+    private TaxComputationResult computeTaxInternalWithMetrics(UUID profileId, List<WorkDayEntry> allEntries) {
+        try {
+            TaxComputationResult result = computeTaxInternal(profileId, allEntries);
+            computeSuccessCounter.increment();
+            return result;
+        } catch (TaxProfileNotFoundException | DataNotFoundException | TaxComputationException e) {
+            computeFailureCounter.increment();
+            throw e;
+        } catch (RuntimeException e) {
+            logger.error("Unexpected error during tax computation for profile: {}", profileId, e);
+            computeFailureCounter.increment();
+            throw new TaxComputationException("Tax computation failed for profile: " + profileId, e);
+        }
+    }
+
+    private TaxComputationResult computeTaxInternal(UUID profileId, List<WorkDayEntry> allEntries) {
         try {
             // Step 1: Load profile
             TaxProfile profile = taxProfileRepo.findByProfileId(profileId)
@@ -152,8 +183,7 @@ public class TaxComputationService {
             String homeStateCode = profile.getHomeState().getStateCode();
             int dependentCount = profile.getDependentCount() != null ? profile.getDependentCount() : 0;
 
-            // Step 2: Load and group work day entries by state
-            List<WorkDayEntry> allEntries = workDayEntryRepo.findByTaxProfileId(profileId);
+            // Step 2: Group scoped work day entries by state
             if (allEntries.isEmpty()) {
                 throw new DataNotFoundException(
                         "No work day entries logged for this tax profile. "
@@ -234,13 +264,9 @@ public class TaxComputationService {
                     totalStateTaxAfterCredits, totalTax, overallEffectiveRate);
 
         } catch (TaxProfileNotFoundException | DataNotFoundException | TaxComputationException e) {
-            // Known business errors — data missing or computation impossible.
-            // Counted separately so alerts can fire when failure rate rises.
-            computeFailureCounter.increment();
             throw e;
         } catch (RuntimeException e) {
             logger.error("Unexpected error during tax computation for profile: {}", profileId, e);
-            computeFailureCounter.increment();
             throw new TaxComputationException("Tax computation failed for profile: " + profileId, e);
         }
     }
@@ -399,7 +425,9 @@ public class TaxComputationService {
      * When brackets are absent, returns zero tax without throwing.
      * When {@code bracket_type} is {@code NONE}, returns zero tax.
      *
-     * @param applyFilingThreshold when {@code true}, days below {@code filing_threshold_days} yield zero tax
+     * @param applyFilingThreshold when {@code true}, days below {@code filing_threshold_days} yield zero tax;
+     *                             a null {@code filing_threshold_days} is treated as {@code 0} (tax applies for any
+     *                             non-negative days worked when rules and brackets exist)
      */
     StateTaxDetail resolveAndComputeStateTax(String stateCode, String stateName, State stateEntity,
                                              BigDecimal incomeToTax, long daysWorked, int taxYear,
@@ -425,14 +453,17 @@ public class TaxComputationService {
                     stateCode, stateName, incomeToTax, daysWorked, rule.getBracketType().name(), false);
         }
 
-        if (applyFilingThreshold
-                && rule.getFilingThresholdDays() != null
-                && daysWorked < rule.getFilingThresholdDays()) {
-            logger.debug("State {} below filing threshold: {} days worked < {} threshold",
-                    stateCode, daysWorked, rule.getFilingThresholdDays());
-            return buildZeroTaxStateDetail(
-                    stateCode, stateName, incomeToTax, daysWorked,
-                    rule.getBracketType().name(), true);
+        if (applyFilingThreshold) {
+            int filingThresholdDays = rule.getFilingThresholdDays() != null
+                    ? rule.getFilingThresholdDays()
+                    : 0;
+            if (daysWorked < filingThresholdDays) {
+                logger.debug("State {} below filing threshold: {} days worked < {} threshold",
+                        stateCode, daysWorked, filingThresholdDays);
+                return buildZeroTaxStateDetail(
+                        stateCode, stateName, incomeToTax, daysWorked,
+                        rule.getBracketType().name(), true);
+            }
         }
 
         return computeStateTax(

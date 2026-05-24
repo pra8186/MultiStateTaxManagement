@@ -1,6 +1,6 @@
 import { apiClient } from '@/api/client';
 
-export type NotificationType = 'EDIT_WINDOW_UPDATED' | 'WORKDAY_THRESHOLD_CROSSED';
+export type NotificationType = 'EDIT_WINDOW_UPDATED' | 'WORKDAY_THRESHOLD_CROSSED' | 'Report';
 
 export interface NotificationDto {
   id: string;
