@@ -1,93 +1,138 @@
-# CloudDatabaseandSQL
+# Multi-State Tax Calculator (Capstone)
 
-
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+Monorepo for a multi-state tax-compliance application. Three modules, each independently runnable, sharing one repo-root `.env`.
 
 ```
-cd existing_repo
-git remote add origin https://git1.smoothstack.com/cohorts/2026/2026_03_30_ai_native/technology/prakhar-sharma/relational-database-fundamentals-and-mysql/clouddatabaseandsql.git
-git branch -M main
-git push -uf origin main
+capstoneproject/
+├── backend/      Java 17 · Spring Boot 3.4 · JPA/Hibernate · PostgreSQL · Flyway
+├── frontend/     Vite · React 18 · TypeScript · Tailwind · TanStack Query
+├── analytics/    Python 3.11 · psycopg2 · Faker · pytest
+├── docs/         project-wide documentation
+├── .env          single source of truth (gitignored — copy from .env.example)
+└── .env.example  consolidated example for all three modules
 ```
 
-## Integrate with your tools
+Each module has its own `CLAUDE.md` (coding standards), `.claude/commands/code-review.md` (domain-specific reviewer), and `.claude/rules/` (focused stack guidance).
 
-- [ ] [Set up project integrations](https://git1.smoothstack.com/cohorts/2026/2026_03_30_ai_native/technology/prakhar-sharma/relational-database-fundamentals-and-mysql/clouddatabaseandsql/-/settings/integrations)
+---
 
-## Collaborate with your team
+## One-time setup
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+```bash
+git clone <repo-url> && cd capstoneproject
+cp .env.example .env       # fill in real values
+```
 
-## Test and Deploy
+Each module reads from this single `.env`:
+- **backend** — via `spring-dotenv` (`spring.config.import=optional:dotenv:../.env` in `application.properties`)
+- **frontend** — via Vite (`envDir: '..'` in `vite.config.ts`); only `VITE_*` vars reach the client
+- **analytics** — via `python-dotenv` (`load_dotenv(repo_root / ".env")` in each script)
 
-Use the built-in continuous integration in GitLab.
+---
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+## Backend (`backend/`)
 
-***
+Java 17, Spring Boot 3.4, JPA/Hibernate, PostgreSQL via Flyway + HikariCP.
 
-# Editing this README
+```bash
+cd backend
+./gradlew test            # unit tests (H2 in-memory; no PostgreSQL needed)
+./gradlew integrationTest # integration tests (requires PostgreSQL)
+./gradlew bootRun         # start the API on $APP_PORT (default 8080)
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Coverage gate: **≥80%** (JaCoCo). See `backend/CLAUDE.md` for layered architecture, JPA/Hibernate rules, and error-handling standards.
 
-## Suggestions for a good README
+---
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## Frontend (`frontend/`)
 
-## Name
-Choose a self-explaining name for your project.
+Vite + React 18 + TypeScript (strict), Tailwind, TanStack Query. API calls use **same-origin** `/api/...` by default (`VITE_API_BASE_URL` empty in `.env`).
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+```bash
+cd frontend
+npm install
+npm run dev               # Vite dev server with HMR
+npm run lint              # ESLint, zero warnings allowed
+npm run test              # Vitest + RTL
+npm run build             # production build (tsc + vite build)
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Auth uses httpOnly cookies (`withCredentials: true`). See `frontend/CLAUDE.md` for component, hook, API-client, and Tailwind rules.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+---
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Run locally (UI + API)
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Prerequisites: PostgreSQL running locally; repo-root `.env` filled in (`cp .env.example .env`).
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+1. **Backend** (terminal 1):
+   ```bash
+   cd backend && ./gradlew bootRun
+   ```
+   API on `http://localhost:8080` (or `$APP_PORT`).
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+2. **Frontend** (terminal 2):
+   ```bash
+   cd frontend && npm run dev
+   ```
+   Open `http://localhost:5173`. Vite proxies `/api` → `http://127.0.0.1:$APP_PORT`.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Keep `VITE_API_BASE_URL` **empty** in `.env`. `APP_CORS_ALLOWED_ORIGINS` should include `http://localhost:5173` (only needed if you set a cross-origin `VITE_API_BASE_URL`).
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+---
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+## Run on Kubernetes
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+See [`k8s/README.md`](k8s/README.md). Summary:
 
-## License
-For open source projects, say how it is licensed.
+```bash
+cp .env k8s/secrets.env   # or maintain k8s/secrets.env separately
+docker build -t capstone-backend:latest -f backend/Dockerfile backend
+docker build -t capstone-frontend:latest -f frontend/Dockerfile \
+  --build-arg VITE_GOOGLE_CLIENT_ID="$(grep '^VITE_GOOGLE_CLIENT_ID=' k8s/secrets.env | cut -d= -f2-)" \
+  frontend
+kubectl apply -k k8s/
+```
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+**Ingress (one origin):** add `capstone.local` to `/etc/hosts`, open `http://capstone.local`.
+
+**Port-forward (two terminals):**
+```bash
+kubectl port-forward -n capstone svc/backend 8080:8080
+kubectl port-forward -n capstone svc/frontend 5173:5173
+```
+Open `http://localhost:5173` — nginx in the frontend pod proxies `/api` to the backend Service.
+
+---
+
+## Analytics (`analytics/`)
+
+Python 3.11 data tooling — currently a PostgreSQL seeder, with room for ETL and analysis scripts.
+
+```bash
+cd analytics
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+python seeder/seed_data.py     # seed the configured DB
+pytest tests/ -v                # run tests
+```
+
+Coverage gate: **≥80%**. See `analytics/CLAUDE.md` for SQL safety, logging, and pytest standards.
+
+---
+
+## Documentation
+
+- [`docs/orm-model.md`](docs/orm-model.md) — entities, relationships, migrations
+- [`docs/setup-and-testing.md`](docs/setup-and-testing.md) — detailed setup + test reference
+- [`backend/CLAUDE.md`](backend/CLAUDE.md), [`frontend/CLAUDE.md`](frontend/CLAUDE.md), [`analytics/CLAUDE.md`](analytics/CLAUDE.md) — per-module coding standards
+
+---
+
+## Workflow
+
+- Branches: `<type>/<description>` (`feature/`, `fix/`, `hotfix/`, `chore/`, `refactor/`, `test/`, `docs/`).
+- Atomic commits with conventional prefixes (`feat:`, `fix:`, `chore:`, …).
+- PRs include: code, tests, doc updates if behavior changed.
+- Each module runs its own `/code-review` command from its folder for a domain-specific audit.

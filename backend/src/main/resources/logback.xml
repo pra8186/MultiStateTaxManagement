@@ -1,0 +1,31 @@
+<configuration>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <!--
+                Plain-text stdout format. ECS ships container stdout to CloudWatch Logs
+                via the awslogs log driver in the task definition. Fluent Bit or the
+                CloudWatch agent then reads it from the log group.
+            -->
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!--
+        INFO in production: captures business events (tax computation start/complete,
+        errors, auth events) without flooding CloudWatch with debug noise.
+        Switch to DEBUG locally by setting LOGGING_LEVEL_COM_CAPSTONEPROJECT=DEBUG
+        as an environment variable — no code change needed.
+    -->
+    <logger name="com.capstoneproject" level="INFO"/>
+
+    <!--
+        WARN suppresses the per-query SQL logs Hibernate emits at DEBUG.
+        At DEBUG, every tax computation fires ~10 queries and each appears as a
+        separate log line — high CloudWatch cost, low signal in production.
+    -->
+    <logger name="org.hibernate.SQL" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>

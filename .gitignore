@@ -1,0 +1,76 @@
+# ─── IDE ─────────────────────────────────────────────
+.idea/
+*.iml
+out/
+.classpath
+.project
+.settings/
+.vscode/*
+!.vscode/extensions.json
+
+# ─── OS ──────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ─── Environment ─────────────────────────────────────
+.env
+.env.local
+# Kustomize loads this file at apply time — do not commit real secrets.
+k8s/secrets.env
+.env.*.local
+application.properties
+app_prop.txt
+
+# ─── Logs ────────────────────────────────────────────
+*.log
+logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ─── Backend (Java / Gradle) ─────────────────────────
+*.class
+*.jar
+*.war
+*.ear
+backend/build/
+backend/.gradle/
+backend/out/
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+# Extracted dependency sources
+io/
+
+# ─── Frontend (Node / Vite) ──────────────────────────
+node_modules
+frontend/dist
+frontend/dist-ssr
+*.local
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Frontend coverage
+frontend/coverage/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# ─── Analytics (Python) ──────────────────────────────
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated analytics outputs
+analytics/**/*.png
+analytics/**/__pycache__/
+analytics/**/*.pyc
+analytics/.pytest_cache/
+analytics/coverage/
