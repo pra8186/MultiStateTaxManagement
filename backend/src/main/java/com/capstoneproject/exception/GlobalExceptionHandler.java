@@ -128,6 +128,13 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse("Tax computation failed", ex.getMessage()));
     }
 
+    @ExceptionHandler(ChatServiceException.class)
+    public ResponseEntity<ErrorResponse> handleChatServiceError(ChatServiceException ex) {
+        logger.error("Chat service error: {}", ex.getMessage(), ex);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponse(ex.getMessage()));
+    }
+
     @ExceptionHandler(AuthFailedException.class)
     public ResponseEntity<ErrorResponse> handleAuthFailed(AuthFailedException ex) {
         logger.warn("Authentication failed: {}", ex.getMessage());
