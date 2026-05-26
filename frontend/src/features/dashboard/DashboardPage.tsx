@@ -33,6 +33,7 @@ import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { ErrorMessage } from './components/ErrorMessage';
 import { YearSelect } from './components/YearSelect';
 import { EmptyState } from './components/EmptyState';
+import { DashboardChatbot } from '@/features/chatbot/DashboardChatbot';
 
 interface DashboardPageHeaderProps {
   data: ComputeResult | null | undefined;
@@ -172,51 +173,64 @@ export function DashboardPage(props: DashboardPageProps = {}) {
 
   if (isLoading) {
     return (
-      <PageContainer className="flex flex-col gap-8">
-        {header}
-        <LoadingSkeleton />
-      </PageContainer>
+      <>
+        <PageContainer className="flex flex-col gap-8">
+          {header}
+          <LoadingSkeleton />
+        </PageContainer>
+        <DashboardChatbot userId={user?.userId} taxYear={selectedYear} />
+      </>
     );
   }
 
   // 404 (no profile / no entries for year) → empty state, not error.
   if (isError && isHttpStatus(error, 404)) {
     return (
-      <PageContainer className="flex flex-col gap-8">
-        {header}
-        <EmptyState taxYear={selectedYear} />
-      </PageContainer>
+      <>
+        <PageContainer className="flex flex-col gap-8">
+          {header}
+          <EmptyState taxYear={selectedYear} />
+        </PageContainer>
+        <DashboardChatbot userId={user?.userId} taxYear={selectedYear} />
+      </>
     );
   }
 
   if (isError || !data || !kpis) {
     return (
-      <PageContainer className="flex flex-col gap-8">
-        {header}
-        <ErrorMessage
-          message={getUserFacingApiErrorMessage(
-            error,
-            'Unable to fetch tax computation. Please try again.',
-          )}
-          onRetry={() => {
-            void refetch();
-          }}
-        />
-      </PageContainer>
+      <>
+        <PageContainer className="flex flex-col gap-8">
+          {header}
+          <ErrorMessage
+            message={getUserFacingApiErrorMessage(
+              error,
+              'Unable to fetch tax computation. Please try again.',
+            )}
+            onRetry={() => {
+              void refetch();
+            }}
+          />
+        </PageContainer>
+        <DashboardChatbot userId={user?.userId} taxYear={selectedYear} />
+      </>
     );
   }
 
   // Empty data: no states means no work day entries to summarize.
   if (data.states.length === 0) {
     return (
-      <PageContainer className="flex flex-col gap-8">
-        {header}
-        <EmptyState taxYear={data.taxYear} />
-      </PageContainer>
+      <>
+        <PageContainer className="flex flex-col gap-8">
+          {header}
+          <EmptyState taxYear={data.taxYear} />
+        </PageContainer>
+        <DashboardChatbot userId={user?.userId} taxYear={selectedYear} />
+      </>
     );
   }
 
   return (
+    <>
     <PageContainer className="flex flex-col gap-8">
       {header}
 
@@ -280,5 +294,7 @@ export function DashboardPage(props: DashboardPageProps = {}) {
         <StateDetailsTable states={data.states} />
       </PageSection>
     </PageContainer>
+    <DashboardChatbot userId={user?.userId} taxYear={selectedYear} />
+    </>
   );
 }
